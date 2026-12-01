@@ -1,0 +1,160 @@
+[
+  {
+    "productId": "150251939",
+    "displayName": "PORTATIL IDEAPAD SLIM 3 I5 13420H 24GB RAM 512GB SSD 15.3 FHD GREEN LIGHT",
+    "url": "https://www.falabella.com.co/falabella-co/product/150251939/portatil-ideapad-slim-3-i5-13420h-24gb-ram-512gb-ssd-15-3-fhd-green-light",
+    "brand": "Lenovo",
+    "mediaUrls": [
+      "https://media.falabella.com.co/falabellaCO/150251940_01/public"
+    ],
+    "prices": [
+      {
+        "label": "",
+        "icons": "cmr-icon",
+        "symbol": "$ ",
+        "type": "cmrPrice",
+        "crossed": false,
+        "price": [
+          "2.299.900"
+        ]
+      },
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "eventPrice",
+        "crossed": false,
+        "price": [
+          "2.389.900"
+        ]
+      },
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "normalPrice",
+        "crossed": true,
+        "price": [
+          "4.685.780"
+        ]
+      }
+    ],
+    "GSCCategoryId": "G19020305"
+  },
+  {
+    "productId": "158692300",
+    "displayName": "PORTATIL IDEAPAD SLIM 3 + MONITOR 22\" Y COMBO| INTEL CORE I5 13ª| RAM 8GB SSD 256GB",
+    "url": "https://www.falabella.com.co/falabella-co/product/158692300/portatil-lenovo-ideapad-slim-3-monitor-22-y-combo-intel-core-i5-13-ram-8gb-ssd-256gb",
+    "brand": "Lenovo",
+    "mediaUrls": [
+      "https://media.falabella.com.co/falabellaCO/158692303_01/public"
+    ],
+    "prices": [
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "eventPrice",
+        "crossed": false,
+        "price": [
+          "2.339.900"
+        ]
+      },
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "normalPrice",
+        "crossed": true,
+        "price": [
+          "4.199.900"
+        ]
+      }
+    ],
+    "GSCCategoryId": "G19020305"
+  },
+  {
+    "productId": "73580860",
+    "displayName": "Portátil 15-Fc0287La Amd Ryzen7 7730U 8Cores/8Gb/ 512Gb Ssd/Fhd 15.6/ Plateado Natural Win11 1.59Kg 1Año",
+    "url": "https://www.falabella.com.co/falabella-co/product/73580860/hp-15-fc0287ryzen78gb-512gb",
+    "brand": "HP",
+    "mediaUrls": [
+      "https://media.falabella.com.co/falabellaCO/73580860_1/public"
+    ],
+    "prices": [
+      {
+        "label": "",
+        "icons": "cmr-icon",
+        "symbol": "$ ",
+        "type": "cmrPrice",
+        "crossed": false,
+        "price": [
+          "2.249.000"
+        ]
+      },
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "internetPrice",
+        "crossed": false,
+        "price": [
+          "2.349.000"
+        ]
+      },
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "normalPrice",
+        "crossed": true,
+        "price": [
+          "3.449.000"
+        ]
+      }
+    ],
+    "GSCCategoryId": "G19020305"
+  },
+  {
+    "productId": "158461836",
+    "displayName": "Portatil E1504TA Vivobook Intel N150 8GB 256GB FHD 15.6",
+    "url": "https://www.falabella.com.co/falabella-co/product/158461836/portatil-asus-e1504ta-vivobook-intel-n150-8gb-256gb-fhd-15-6",
+    "brand": "ASUS",
+    "mediaUrls": [
+      "https://media.falabella.com.co/falabellaCO/158461837_01/public"
+    ],
+    "prices": [
+      {
+        "label": "",
+        "icons": "cmr-icon",
+        "symbol": "$ ",
+        "type": "cmrPrice",
+        "crossed": false,
+        "price": [
+          "999.900"
+        ]
+      },
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "eventPrice",
+        "crossed": false,
+        "price": [
+          "1.029.000"
+        ]
+      },
+      {
+        "label": "",
+        "icons": "",
+        "symbol": "$ ",
+        "type": "normalPrice",
+        "crossed": true,
+        "price": [
+          "2.500.000"
+        ]
+      }
+    ],
+    "GSCCategoryId": "G19020305"
+  }
+]

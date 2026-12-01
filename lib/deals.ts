@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { getUsdCop } from "./fx";
 import { epicElementToDeal, fetchEpicPromotions } from "./epic";
+import { falabellaResultToDeal, fetchFalabella } from "./falabella";
 import { fetchPlayStationDeals, psProductToDeal } from "./playstation";
 import { fetchSteam, steamRowToDeal } from "./steam";
 import { storeById, storesFor, type StoreConfig } from "./stores";
@@ -135,6 +136,10 @@ async function fetchJob(job: Job, usdCop: number): Promise<Deal[]> {
         .map((p) => normalizeVtexProduct(p, store, usdCop))
         .filter(isDeal);
     }
+    case "falabella": {
+      const deals = (await fetchFalabella(query)).map((r) => falabellaResultToDeal(r, store)).filter(isDeal);
+      return daily ? deals : deals.filter((d) => matchesText(`${d.title} ${d.brand}`, query));
+    }
     case "steam": {
       const rows = await fetchSteam(daily ? { specials: true, count: 80 } : { term: query, count: 30 });
       const deals = rows.map((r) => steamRowToDeal(r, store));
@@ -184,7 +189,7 @@ async function searchLive(query: string, category: Category | "todo"): Promise<S
 }
 
 /** Cachea cada búsqueda 15 minutos para no golpear a las tiendas con cada tecla. */
-const searchCached = unstable_cache(searchLive, ["search-v5"], { revalidate: 60 * 15, tags: ["search"] });
+const searchCached = unstable_cache(searchLive, ["search-v6"], { revalidate: 60 * 15, tags: ["search"] });
 
 export function normalizeQuery(q: string): string {
   return q.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
@@ -223,7 +228,7 @@ async function buildDailyDeals(): Promise<SearchResult> {
   };
 }
 
-export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v3"], {
+export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v4"], {
   revalidate: 60 * 60 * 24,
   tags: [DAILY_TAG],
 });

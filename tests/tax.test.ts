@@ -12,6 +12,11 @@ describe("detectProductType", () => {
     expect(detectProductType("Funda para iPhone 15", ["/Tecnología/Celulares/"], "tecnologia")).toBe("tecnologia");
   });
 
+  it("audífonos y relojes en la categoría Celulares siguen gravados", () => {
+    expect(detectProductType("Audífonos bluetooth WH-CH520", ["/Tecnología/Celulares/"], "tecnologia")).toBe("tecnologia");
+    expect(detectProductType("Smartwatch Galaxy Watch 8", ["/Tecnología/Celulares/"], "tecnologia")).toBe("tecnologia");
+  });
+
   it("usa la categoría cuando el nombre no lo dice", () => {
     expect(detectProductType("Lenovo IdeaPad Slim 3", ["/Tecnología/Computadores/Portátiles/"], "tecnologia")).toBe("computador");
   });

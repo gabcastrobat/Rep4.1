@@ -1,6 +1,6 @@
 import type { Category } from "./types";
 
-export type StoreKind = "vtex" | "steam" | "playstation" | "epic";
+export type StoreKind = "vtex" | "falabella" | "steam" | "playstation" | "epic";
 
 export interface StoreConfig {
   id: string;
@@ -27,6 +27,8 @@ export const STORES: StoreConfig[] = [
   { kind: "vtex", id: "olimpica", name: "Olímpica", host: "www.olimpica.com", categories: ["tecnologia"], color: "#E30613", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "panamericana", name: "Panamericana", host: "www.panamericana.com.co", categories: ["tecnologia"], color: "#0057B8", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "jumbo", name: "Jumbo", host: "www.jumbocolombia.com", categories: ["tecnologia", "ropa"], color: "#00A651", currency: "COP", pricesIncludeTax: true },
+  // Tecnología y ropa (marketplace)
+  { kind: "falabella", id: "falabella", name: "Falabella", host: "www.falabella.com.co", categories: ["tecnologia", "ropa"], color: "#4A7A00", currency: "COP", pricesIncludeTax: true },
   // Ropa
   { kind: "vtex", id: "arturocalle", name: "Arturo Calle", host: "www.arturocalle.com", categories: ["ropa"], color: "#1F2A44", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "tennis", name: "Tennis", host: "www.tennis.com.co", categories: ["ropa"], color: "#111111", currency: "COP", pricesIncludeTax: true },
