@@ -4,8 +4,8 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 
 ## Qué hace
 
-- **Búsqueda en vivo** en 13 tiendas a la vez: Olímpica, Panamericana y Jumbo (tecnología); Falabella (tecnología y ropa); Arturo Calle, Tennis, Studio F, Vélez, Offcorss y Pilatos (ropa); y Steam, PlayStation Store y Epic Games (juegos).
-- **Vitrina del día**: cada mañana un job de Vercel recorre búsquedas destacadas (portátil, celular, TV, jean, chaqueta…), las ofertas de Steam, las más vendidas en oferta de PlayStation y los juegos gratis de Epic, y arma el top de descuentos.
+- **Búsqueda en vivo** en 21 tiendas a la vez: Olímpica, Panamericana y Jumbo (tecnología); Falabella (tecnología y ropa); Arturo Calle, Tennis, Studio F, Vélez, Offcorss, Pilatos, Chevignon, Americanino, Rifle, Naf Naf, Ela, Lili Pink, Bosi y Mario Hernández (ropa, calzado y accesorios); y Steam, PlayStation Store y Epic Games (juegos).
+- **Vitrina del día**: cada mañana un job de Vercel toma los mayores descuentos de cada marca de ropa (una consulta a todo su catálogo), recorre búsquedas destacadas en las tiendas mixtas (portátil, celular, TV, jean, chaqueta…), las ofertas de Steam, las más vendidas en oferta de PlayStation y los juegos gratis de Epic, y arma el top de descuentos.
 - **Precio final en COP**: si una tienda publica en otra moneda se convierte con la TRM oficial del día (datos.gov.co).
 - **Desglose de impuestos** por producto, con la regla aplicada.
 - Filtros por categoría y tienda, orden por descuento, ahorro o precio, URLs compartibles (`/?q=jean&cat=ropa`), modo claro/oscuro y diseño responsive.
@@ -90,6 +90,8 @@ Tiendas que se probaron y **no** se incluyeron:
 - **Mercado Libre**: su API de búsqueda responde 403 sin token y la página de resultados redirige a una verificación anti-bots. Haría falta una app registrada en su portal de desarrolladores, y no está confirmado que la búsqueda acepte ese token.
 - **Alkosto / Ktronix**: su búsqueda usa Algolia con una llave incrustada en la web; usarla desde un servidor ajeno no está autorizado, así que se descartó.
 - **Éxito y Koaj**: bloquean peticiones automáticas (Cloudflare).
+- **Esprit, Leonisa y Quest**: corren en VTEX pero bloquean la API pública de catálogo (403).
+- **Gef, Punto Blanco, Baby Fresh, Spring Step, Patprimo y Pronto**: no respondieron en los dominios probados.
 
 ---
 

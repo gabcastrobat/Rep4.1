@@ -154,7 +154,9 @@ export interface VtexSearchOptions {
 export async function fetchVtexProducts(store: StoreConfig, query: string, opts: VtexSearchOptions): Promise<VtexProduct[]> {
   // Ojo: VTEX responde 400 si el espacio llega como "+", por eso no se usa URLSearchParams.
   const to = Math.min(Math.max(opts.count, 1), 50) - 1;
-  let url = `https://${store.host}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(query)}&_from=0&_to=${to}`;
+  // Sin término de búsqueda VTEX devuelve todo el catálogo (útil con O=OrderByBestDiscountDESC).
+  const ft = query ? `ft=${encodeURIComponent(query)}&` : "";
+  let url = `https://${store.host}/api/catalog_system/pub/products/search?${ft}_from=0&_to=${to}`;
   if (opts.orderBy) url += `&O=${encodeURIComponent(opts.orderBy)}`;
 
   const res = await fetch(url, {

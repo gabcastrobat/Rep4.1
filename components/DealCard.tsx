@@ -26,10 +26,10 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
           <div className="grid size-full place-items-center text-sm text-neutral-400">Sin imagen</div>
         )}
         <span
-          className="absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white ring-1 ring-white/25 sm:left-3 sm:top-3"
+          className="absolute left-2 top-2 max-w-[58%] truncate rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white ring-1 ring-white/25 sm:left-3 sm:top-3"
           style={{ background: storeColor }}
         >
-          {deal.storeName}
+          <span title={deal.storeName}>{deal.storeName}</span>
         </span>
         {hasDiscount ? (
           <span className="absolute right-2 top-2 rounded-full bg-hot px-2.5 py-1 font-display text-sm font-bold text-white tabular">
