@@ -1,0 +1,128 @@
+import type { Deal } from "@/lib/types";
+import { formatCop } from "@/lib/format";
+
+export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string }) {
+  const { price } = deal;
+  const hasDiscount = deal.discountPct > 0 && deal.referencePrice;
+
+  return (
+    <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-[0_12px_40px_-20px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      <div className="relative aspect-square bg-white">
+        {deal.image ? (
+          // Las imágenes vienen de CDNs distintos por tienda; <img> evita configurar cada dominio.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={deal.image}
+            alt={deal.title}
+            loading="lazy"
+            decoding="async"
+            className="size-full object-contain p-4 transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+          />
+        ) : (
+          <div className="grid size-full place-items-center text-sm text-neutral-400">Sin imagen</div>
+        )}
+        <span
+          className="absolute left-2 top-2 rounded-full px-2.5 py-1 text-[11px] font-semibold tracking-wide text-white ring-1 ring-white/25 sm:left-3 sm:top-3"
+          style={{ background: storeColor }}
+        >
+          {deal.storeName}
+        </span>
+        {hasDiscount ? (
+          <span className="absolute right-2 top-2 rounded-full bg-hot px-2.5 py-1 font-display text-sm font-bold text-white tabular">
+            −{deal.discountPct}%
+          </span>
+        ) : null}
+      </div>
+
+      <div className="flex flex-1 flex-col gap-3 p-3 sm:p-4">
+        <div>
+          {deal.brand ? <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{deal.brand}</p> : null}
+          <h3 className="mt-0.5 line-clamp-2 text-sm font-medium leading-snug" title={deal.title}>
+            {deal.title}
+          </h3>
+        </div>
+
+        <div className="mt-auto">
+          {hasDiscount ? (
+            <p className="text-xs text-muted tabular">
+              Antes <span className="line-through">{formatCop(deal.referencePrice!)}</span>
+            </p>
+          ) : null}
+          <p className="font-display text-xl font-bold tracking-tight tabular sm:text-2xl">{formatCop(price.total)}</p>
+          <p className="text-xs text-muted">
+            Total con impuestos ·{" "}
+            <span className={price.ivaRate === 0 ? "font-semibold text-lime-ink" : ""}>{price.taxLabel}</span>
+          </p>
+          {hasDiscount ? (
+            <p className="mt-1 text-xs font-semibold text-hot tabular">Ahorras {formatCop(deal.savings)}</p>
+          ) : null}
+        </div>
+
+        <details className="group/d rounded-xl bg-surface-2 text-xs">
+          <summary className="flex cursor-pointer items-center justify-between px-3 py-2 font-medium select-none focus-visible:outline-2 focus-visible:outline-lime">
+            <span>
+              Desglose<span className="hidden sm:inline"> del precio</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden className="transition group-open/d:rotate-180">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </summary>
+          <dl className="space-y-1 px-3 pb-3 tabular">
+            <div className="flex justify-between">
+              <dt className="text-muted">Precio sin IVA</dt>
+              <dd>{formatCop(price.base)}</dd>
+            </div>
+            <div className="flex justify-between">
+              <dt className="text-muted">{price.ivaRate === 0 ? "IVA (excluido)" : `IVA ${Math.round(price.ivaRate * 100)} %`}</dt>
+              <dd>{formatCop(price.iva)}</dd>
+            </div>
+            <div className="flex justify-between border-t border-line pt-1 font-semibold">
+              <dt>Total a pagar</dt>
+              <dd>{formatCop(price.total)}</dd>
+            </div>
+            {price.sourceCurrency !== "COP" ? (
+              <p className="pt-1 text-muted">
+                Convertido de {price.sourceCurrency} a {formatCop(price.fxRate)} por unidad.
+              </p>
+            ) : null}
+            {price.taxNote ? <p className="pt-1 leading-relaxed text-muted">{price.taxNote}</p> : null}
+          </dl>
+        </details>
+
+        {deal.suspicious ? (
+          <p className="rounded-lg border border-warn/40 px-3 py-2 text-[11px] leading-snug text-warn">
+            Descuento inusual: el precio “antes” lo reporta la tienda. Compáralo antes de comprar.
+          </p>
+        ) : null}
+
+        <a
+          href={deal.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+        >
+          <span className="sm:hidden">Ver oferta</span>
+          <span className="hidden sm:inline">Ver en {deal.storeName}</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
+            <path d="M7 17 17 7M8 7h9v9" />
+          </svg>
+        </a>
+      </div>
+    </article>
+  );
+}
+
+export function DealCardSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-line bg-surface" aria-hidden>
+      <div className="skeleton aspect-square" />
+      <div className="space-y-3 p-4">
+        <div className="skeleton h-3 w-1/3 rounded" />
+        <div className="skeleton h-4 w-full rounded" />
+        <div className="skeleton h-4 w-2/3 rounded" />
+        <div className="skeleton h-7 w-1/2 rounded" />
+        <div className="skeleton h-10 w-full rounded-xl" />
+      </div>
+    </div>
+  );
+}
