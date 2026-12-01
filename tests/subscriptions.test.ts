@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import {
+  SUBSCRIPTIONS,
+  activeOffers,
+  isOfferActive,
+  perPerson,
+  planBreakdown,
+  todayInBogota,
+} from "@/lib/subscriptions";
+
+const spotify = SUBSCRIPTIONS.find((s) => s.id === "spotify")!;
+const familiar = spotify.plans.find((p) => p.name === "Premium Familiar")!;
+
+describe("suscripciones", () => {
+  it("divide el plan familiar entre todas las cuentas", () => {
+    expect(perPerson(familiar)).toBe(5_083); // 30.500 / 6
+    expect(perPerson({ name: "x", priceCop: null, members: 6 })).toBeNull();
+  });
+
+  it("desglosa el IVA incluido en el precio publicado", () => {
+    expect(planBreakdown(familiar)).toMatchObject({ total: 30_500, base: 25_630, iva: 4_870, taxLabel: "IVA 19 %" });
+  });
+
+  it("oculta ofertas vencidas", () => {
+    expect(isOfferActive({ label: "x", until: "2026-11-30" }, "2026-12-01")).toBe(false);
+    expect(isOfferActive({ label: "x", until: "2026-12-31" }, "2026-12-01")).toBe(true);
+    expect(isOfferActive({ label: "x" }, "2030-01-01")).toBe(true);
+    const ids = activeOffers("2026-12-01").map((o) => o.service.id);
+    expect(ids).not.toContain("max"); // el Black Friday de HBO Max terminó el 30 nov
+    expect(ids).toContain("spotify");
+  });
+
+  it("usa la fecha de Colombia, no la UTC", () => {
+    expect(todayInBogota(new Date("2026-12-01T03:00:00Z"))).toBe("2026-11-30");
+  });
+
+  it("todos los datos traen fuente, fecha y enlace oficial", () => {
+    for (const s of SUBSCRIPTIONS) {
+      expect(s.url).toMatch(/^https:\/\//);
+      expect(s.source.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(s.plans.length).toBeGreaterThan(0);
+    }
+  });
+});

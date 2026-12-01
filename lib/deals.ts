@@ -130,7 +130,11 @@ async function fetchJob(job: Job, usdCop: number): Promise<Deal[]> {
   const daily = mode === "daily";
   switch (store.kind) {
     case "vtex": {
-      const products = await fetchVtexProducts(store, query, daily ? { count: 12, orderBy: "OrderByBestDiscountDESC" } : { count: 24 });
+      const products = await fetchVtexProducts(
+        store,
+        query,
+        daily ? { count: query ? 12 : 40, orderBy: "OrderByBestDiscountDESC" } : { count: 24 },
+      );
       return products
         .filter((p) => daily || matchesQuery(p, query))
         .map((p) => normalizeVtexProduct(p, store, usdCop))
@@ -189,7 +193,7 @@ async function searchLive(query: string, category: Category | "todo"): Promise<S
 }
 
 /** Cachea cada búsqueda 15 minutos para no golpear a las tiendas con cada tecla. */
-const searchCached = unstable_cache(searchLive, ["search-v6"], { revalidate: 60 * 15, tags: ["search"] });
+const searchCached = unstable_cache(searchLive, ["search-v8"], { revalidate: 60 * 15, tags: ["search"] });
 
 export function normalizeQuery(q: string): string {
   return q.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
@@ -204,7 +208,11 @@ async function buildDailyDeals(): Promise<SearchResult> {
   const jobs: Job[] = [];
   for (const category of ["tecnologia", "ropa"] as const) {
     for (const store of storesFor(category)) {
-      for (const query of FEATURED_QUERIES[category]) jobs.push({ store, query, category, mode: "daily" });
+      // Una marca de ropa vende solo ropa: basta una consulta a todo su catálogo ordenado por descuento.
+      // Las tiendas mixtas (Jumbo, Falabella) necesitan las búsquedas destacadas para no traer de todo.
+      const brandStore = store.kind === "vtex" && store.categories.length === 1 && store.categories[0] === "ropa";
+      const queries = brandStore ? [""] : FEATURED_QUERIES[category];
+      for (const query of queries) jobs.push({ store, query, category, mode: "daily" });
     }
   }
   // Epic primero: sus juegos gratis de la semana encabezan la sección.
@@ -215,7 +223,7 @@ async function buildDailyDeals(): Promise<SearchResult> {
   if (deals.length === 0) throw new Error("Sin ofertas: no se cachea un resultado vacío");
 
   const top = (c: Category) =>
-    interleaveByStore(collapseVariants(rankDeals(deals.filter((d) => d.category === c && d.discountPct >= 10)))).slice(0, 72);
+    interleaveByStore(collapseVariants(rankDeals(deals.filter((d) => d.category === c && d.discountPct >= 10)))).slice(0, c === "ropa" ? 96 : 72);
   // En juegos se respeta el orden de cada tienda (más vendidos/destacados) en vez de ordenar por % de descuento.
   const games = interleaveByStore(deals.filter((d) => d.category === "juegos" && d.discountPct >= 10)).slice(0, 90);
 
@@ -228,7 +236,7 @@ async function buildDailyDeals(): Promise<SearchResult> {
   };
 }
 
-export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v4"], {
+export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v7"], {
   revalidate: 60 * 60 * 24,
   tags: [DAILY_TAG],
 });

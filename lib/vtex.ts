@@ -1,5 +1,6 @@
 import type { StoreConfig } from "./stores";
 import type { Category, Deal } from "./types";
+import { detectGender } from "./gender";
 import { computeTax, detectProductType } from "./tax";
 
 /** Subconjunto de la respuesta de /api/catalog_system/pub/products/search que usamos. */
@@ -42,8 +43,13 @@ function segments(path: string | undefined): string[] {
 }
 
 /** Ubica el producto en tecnología o ropa. Devuelve null si no es de ninguna de las dos. */
+/** Lo que algunas marcas de moda venden aparte de ropa (Lili Pink: perfumes, maquillaje, hogar). */
+const NOT_FASHION = /(belleza|perfum|splash|maquillaje|cuidado (facial|corporal)|hogar|decoraci|mascota)/i;
+
 export function classify(p: VtexProduct, store: StoreConfig): Category | null {
-  if (store.categories.length === 1 && store.categories[0] === "ropa") return "ropa";
+  if (store.categories.length === 1 && store.categories[0] === "ropa") {
+    return NOT_FASHION.test(p.categories?.[0] ?? "") ? null : "ropa";
+  }
 
   const segs = segments(p.categories?.[0]);
   const leaf = segs.length > 1 ? segs.slice(1).join(" / ") : segs.join(" / ");
@@ -141,6 +147,7 @@ export function normalizeVtexProduct(p: VtexProduct, store: StoreConfig, fxToCop
     discountPct,
     savings,
     suspicious: discountPct > 80,
+    gender: category === "ropa" ? detectGender(p.productName, p.categories ?? [], store.defaultGender) : undefined,
   };
 }
 
@@ -154,7 +161,9 @@ export interface VtexSearchOptions {
 export async function fetchVtexProducts(store: StoreConfig, query: string, opts: VtexSearchOptions): Promise<VtexProduct[]> {
   // Ojo: VTEX responde 400 si el espacio llega como "+", por eso no se usa URLSearchParams.
   const to = Math.min(Math.max(opts.count, 1), 50) - 1;
-  let url = `https://${store.host}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(query)}&_from=0&_to=${to}`;
+  // Sin término de búsqueda VTEX devuelve todo el catálogo (útil con O=OrderByBestDiscountDESC).
+  const ft = query ? `ft=${encodeURIComponent(query)}&` : "";
+  let url = `https://${store.host}/api/catalog_system/pub/products/search?${ft}_from=0&_to=${to}`;
   if (opts.orderBy) url += `&O=${encodeURIComponent(opts.orderBy)}`;
 
   const res = await fetch(url, {
