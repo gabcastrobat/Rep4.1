@@ -1,5 +1,5 @@
 import { DealsExplorer } from "@/components/DealsExplorer";
-import { ThemeToggle } from "@/components/ThemeToggle";
+import { SiteHeader } from "@/components/SiteHeader";
 import { getDailyDeals } from "@/lib/deals";
 import { formatCop } from "@/lib/format";
 import { getUsdCop } from "@/lib/fx";
@@ -23,20 +23,7 @@ export default async function Home() {
 
   return (
     <div className="relative z-10">
-      <header className="mx-auto flex max-w-7xl items-center justify-between px-4 py-5 sm:px-6">
-        <a href="/" className="font-display text-2xl font-bold tracking-tight">
-          pilas<span className="text-lime-ink">.</span>
-        </a>
-        <div className="flex items-center gap-3">
-          <span
-            className="hidden rounded-full border border-line bg-surface px-3 py-1.5 text-xs text-muted sm:inline tabular"
-            title={`Fuente: ${fx.source} · ${fx.date}`}
-          >
-            Dólar hoy <span className="font-semibold text-ink">{formatCop(fx.usdCop)}</span>
-          </span>
-          <ThemeToggle />
-        </div>
-      </header>
+      <SiteHeader fx={fx} active="ofertas" />
 
       <main className="mx-auto max-w-7xl px-4 pb-20 sm:px-6">
         <section className="mx-auto max-w-3xl pb-8 pt-6 text-center sm:pt-12">
