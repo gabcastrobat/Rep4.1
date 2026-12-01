@@ -1,0 +1,144 @@
+[
+  {
+    "__typename": "Product",
+    "id": "UP0002-CUSA13795_00-CRASHTEAMRACING1",
+    "localizedStoreDisplayClassification": "Juego completo",
+    "media": [
+      {
+        "__typename": "Media",
+        "role": "GAMEHUB_COVER_ART",
+        "type": "IMAGE",
+        "url": "https://image.api.playstation.com/vulcan/img/rnd/202010/2621/6wZ4EbMA1kDwiQQ9dSsunRVA.png"
+      },
+      {
+        "__typename": "Media",
+        "role": "MASTER",
+        "type": "IMAGE",
+        "url": "https://image.api.playstation.com/cdn/UP0002/CUSA13795_00/NArMrNBkoQP6JFiyxllNL4F3YzEj52qQ.png"
+      }
+    ],
+    "name": "Crash™ Team Racing Nitro-Fueled",
+    "npTitleId": "CUSA13795_00",
+    "platforms": [
+      "PS4"
+    ],
+    "price": {
+      "__typename": "SkuPrice",
+      "basePrice": "US$39.99",
+      "discountText": "-65 %",
+      "discountedPrice": "US$13.99",
+      "isExclusive": false,
+      "isFree": false,
+      "isTiedToSubscription": false,
+      "serviceBranding": [
+        "NONE"
+      ],
+      "upsellServiceBranding": [
+        "NONE"
+      ],
+      "upsellText": null
+    },
+    "skus": [
+      {
+        "__typename": "Sku",
+        "type": "STANDARD"
+      }
+    ],
+    "storeDisplayClassification": "FULL_GAME"
+  },
+  {
+    "__typename": "Product",
+    "id": "UP0002-PPSA02432_00-CB4THEGAME000001",
+    "localizedStoreDisplayClassification": "Juego completo",
+    "media": [
+      {
+        "__typename": "Media",
+        "role": "GAMEHUB_COVER_ART",
+        "type": "IMAGE",
+        "url": "https://image.api.playstation.com/vulcan/ap/rnd/202102/2418/KCAVdtaQZGg2niu8lz5vmB1D.jpg"
+      },
+      {
+        "__typename": "Media",
+        "role": "MASTER",
+        "type": "IMAGE",
+        "url": "https://image.api.playstation.com/vulcan/img/rnd/202111/1918/psoOkDbYuMdr1RsJo6TpU6bg.png"
+      }
+    ],
+    "name": "Crash Bandicoot™ 4: It’s About Time",
+    "npTitleId": "PPSA02432_00",
+    "platforms": [
+      "PS4",
+      "PS5"
+    ],
+    "price": {
+      "__typename": "SkuPrice",
+      "basePrice": "US$59.99",
+      "discountText": "-67 %",
+      "discountedPrice": "US$19.79",
+      "isExclusive": false,
+      "isFree": false,
+      "isTiedToSubscription": false,
+      "serviceBranding": [
+        "NONE"
+      ],
+      "upsellServiceBranding": [
+        "NONE"
+      ],
+      "upsellText": null
+    },
+    "skus": [
+      {
+        "__typename": "Sku",
+        "type": "STANDARD"
+      }
+    ],
+    "storeDisplayClassification": "FULL_GAME"
+  },
+  {
+    "__typename": "Product",
+    "id": "UP0002-CUSA07402_00-CRASHNSANETRLOGY",
+    "localizedStoreDisplayClassification": "Juego completo",
+    "media": [
+      {
+        "__typename": "Media",
+        "role": "GAMEHUB_COVER_ART",
+        "type": "IMAGE",
+        "url": "https://image.api.playstation.com/vulcan/img/rnd/202010/2621/z8upfOkL4hLU1wWc2tDiAusM.png"
+      },
+      {
+        "__typename": "Media",
+        "role": "MASTER",
+        "type": "IMAGE",
+        "url": "https://image.api.playstation.com/cdn/UP0002/CUSA07402_00/03ZtrPdjasIxzi8QrzOb2zCIHLMydFbh.png"
+      }
+    ],
+    "name": "Crash Bandicoot™: La trilogía",
+    "npTitleId": "CUSA07402_00",
+    "platforms": [
+      "PS4"
+    ],
+    "price": {
+      "__typename": "SkuPrice",
+      "basePrice": "US$39.99",
+      "discountText": "-60 %",
+      "discountedPrice": "US$15.99",
+      "isExclusive": false,
+      "isFree": false,
+      "isTiedToSubscription": false,
+      "serviceBranding": [
+        "NONE"
+      ],
+      "upsellServiceBranding": [
+        "NONE"
+      ],
+      "upsellText": null
+    },
+    "skus": [
+      {
+        "__typename": "Sku",
+        "type": "STANDARD"
+      }
+    ],
+    "storeDisplayClassification": "FULL_GAME"
+  }
+]

@@ -4,7 +4,7 @@ import type { Category } from "@/lib/types";
 
 export const maxDuration = 30;
 
-const CATEGORIES = new Set(["todo", "tecnologia", "ropa"]);
+const CATEGORIES = new Set(["todo", "tecnologia", "ropa", "juegos"]);
 
 export async function GET(request: NextRequest) {
   const q = request.nextUrl.searchParams.get("q")?.trim() ?? "";

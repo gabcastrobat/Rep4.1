@@ -39,6 +39,7 @@ const CAT_TABLET = /tablet/i;
 /** Decide si el producto es computador, celular, tableta u otra cosa (gravada al 19 %). */
 export function detectProductType(title: string, categoryPath: string[], category: Category): ProductType {
   if (category === "ropa") return "ropa";
+  if (category === "juegos") return "juego";
   const t = title.trim();
   if (STARTS_COMPUTER.test(t)) return "computador";
   if (STARTS_PHONE.test(t)) return "celular";
@@ -91,6 +92,10 @@ export function computeTax(input: TaxInput): PriceBreakdown {
     } else {
       taxNote = `Supera ${TAX_RULES.computerCapUvt} UVT (${fmt(cap)}), así que paga IVA del ${pct} %.`;
     }
+  } else if (input.productType === "juego") {
+    taxNote = input.includesTax
+      ? `Juego digital: IVA del ${pct} % por servicio digital desde el exterior, incluido en el precio de la tienda (estimado).`
+      : `La tienda cobra en ${input.currency}: lo pasamos a pesos con la TRM del día y sumamos el IVA del ${pct} % que tu banco retiene al pagar. Tu banco puede usar otra tasa de cambio.`;
   } else if (input.productType === "celular" || input.productType === "tablet") {
     const cap = mobileCap();
     const what = input.productType === "celular" ? "Celular" : "Tableta";
@@ -129,7 +134,7 @@ export function computeTax(input: TaxInput): PriceBreakdown {
     iva,
     ivaRate: rate,
     total,
-    taxLabel: rate === 0 ? "Excluido de IVA" : `IVA ${ratePct} %`,
+    taxLabel: total === 0 ? "Gratis" : rate === 0 ? "Excluido de IVA" : `IVA ${ratePct} %`,
     taxNote,
     sourceCurrency: input.currency,
     fxRate: fx,

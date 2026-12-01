@@ -1,11 +1,11 @@
 # pilas. — ofertas con IVA incluido
 
-App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejores ofertas de **tecnología y ropa** en tiendas colombianas y muestra cada precio **en pesos colombianos (COP), con impuestos incluidos y desglosados** (base + IVA = total).
+App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejores ofertas de **tecnología, ropa y videojuegos** y muestra cada precio **en pesos colombianos (COP), con impuestos incluidos y desglosados** (base + IVA = total).
 
 ## Qué hace
 
-- **Búsqueda en vivo** en 9 tiendas a la vez: Olímpica, Panamericana y Jumbo (tecnología), y Arturo Calle, Tennis, Studio F, Vélez, Offcorss y Pilatos (ropa).
-- **Vitrina del día**: cada mañana un job de Vercel recorre búsquedas destacadas (portátil, celular, TV, jean, chaqueta…) y arma el top de descuentos.
+- **Búsqueda en vivo** en 12 tiendas a la vez: Olímpica, Panamericana y Jumbo (tecnología); Arturo Calle, Tennis, Studio F, Vélez, Offcorss y Pilatos (ropa); y Steam, PlayStation Store y Epic Games (juegos).
+- **Vitrina del día**: cada mañana un job de Vercel recorre búsquedas destacadas (portátil, celular, TV, jean, chaqueta…), las ofertas de Steam, las más vendidas en oferta de PlayStation y los juegos gratis de Epic, y arma el top de descuentos.
 - **Precio final en COP**: si una tienda publica en otra moneda se convierte con la TRM oficial del día (datos.gov.co).
 - **Desglose de impuestos** por producto, con la regla aplicada.
 - Filtros por categoría y tienda, orden por descuento, ahorro o precio, URLs compartibles (`/?q=jean&cat=ropa`), modo claro/oscuro y diseño responsive.
@@ -17,13 +17,15 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 | Ropa y casi toda la tecnología | IVA general **19 %** |
 | Computadores (escritorio o portátil) ≤ **50 UVT** ($2.618.700) | **Excluidos** de IVA (art. 424) |
 | Celulares y tabletas ≤ **22 UVT** ($1.152.228) | **Excluidos** de IVA (art. 424) |
+| Juegos digitales (Steam, Epic) | Precio en COP con IVA **19 %** incluido (servicio digital desde el exterior) |
+| Juegos digitales (PlayStation Store) | Precio en **USD** × TRM del día + IVA **19 %** que retiene el banco |
 
 - UVT 2026 = **$52.374** (Resolución DIAN 000238 de 2025).
 - En Colombia el precio publicado ya incluye IVA, así que: `base = total ÷ 1,19` e `IVA = total − base`.
 - Si una tienda reporta el impuesto aparte (campo `Tax` de VTEX), se suma al total.
 - Cuando cambie el año gravable, actualiza `UVT_COP` (y si hace falta `IVA_GENERAL`) como variables de entorno, sin tocar código.
 
-> El desglose es informativo; la factura de la tienda manda.
+> El desglose es informativo; la factura de la tienda manda. En compras en dólares el banco puede usar otra tasa y cobrar comisión. No se pudo confirmar en una fuente oficial si Valve, Sony o Epic figuran en el listado de la DIAN de prestadores del exterior; el 19 % es la tarifa general de IVA para servicios digitales.
 
 ## Desplegar en Vercel
 
@@ -54,6 +56,10 @@ components/                DealsExplorer (búsqueda, filtros), DealCard, ThemeTo
 lib/
   stores.ts                Tiendas configuradas
   vtex.ts                  Cliente del catálogo público de VTEX + normalización
+  steam.ts                 Búsqueda de Steam (precios en COP)
+  playstation.ts           Ofertas de PlayStation Store (precios en USD)
+  epic.ts                  Juegos gratis y promociones de Epic Games
+  games.ts                 Conversión común de juegos a ofertas con IVA
   tax.ts                   Reglas de IVA y cálculo del desglose
   fx.ts                    TRM del día (con respaldo)
   deals.ts                 Orquestación, caché, ranking y vitrina diaria
@@ -67,6 +73,12 @@ tests/                     Vitest
 ### Agregar una tienda
 
 Si la tienda corre sobre VTEX (muchas en Colombia), basta con agregarla en `lib/stores.ts`. Revisa antes que responda `https://<host>/api/catalog_system/pub/products/search?ft=camisa&_from=0&_to=0`.
+
+### Juegos: qué cubre cada tienda
+
+- **Steam**: búsqueda en todo el catálogo y la página de ofertas, con precios regionales en COP.
+- **PlayStation Store**: no tiene búsqueda pública; se traen las 300 ofertas más vendidas del mes (juegos completos) y se busca dentro de ellas. Los descuentos exclusivos de PS Plus se omiten.
+- **Epic Games**: su catálogo completo está detrás de Cloudflare; se usan los juegos gratis de la semana y las promociones destacadas que expone su endpoint público.
 
 Tiendas que se probaron y **no** se incluyeron: Éxito y Koaj (bloquean peticiones automáticas), Mercado Libre (su API de búsqueda ahora exige token), Falabella y Alkosto (no exponen una API pública de catálogo).
 

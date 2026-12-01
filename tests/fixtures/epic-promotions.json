@@ -1,0 +1,292 @@
+[
+  {
+    "id": "1f723b00df58467998c4984ca39915ad",
+    "title": "Them's Fightin' Herds",
+    "productSlug": "thems-fightin-herds/home",
+    "urlSlug": "thems-fightin-herds",
+    "offerMappings": [
+      {
+        "pageSlug": "thems-fightin-herds",
+        "pageType": "productHome"
+      }
+    ],
+    "catalogNs": {
+      "mappings": [
+        {
+          "pageSlug": "thems-fightin-herds",
+          "pageType": "productHome"
+        }
+      ]
+    },
+    "keyImages": [
+      {
+        "type": "OfferImageWide",
+        "url": "https://cdn1.epicgames.com/offer/a567c32599bf4d4fb609e424f3691b39/EGS_ThemsFightinHerds_Mane6Inc_S1_2560x1440-da3a940faafe30c602d3966d2c295825"
+      },
+      {
+        "type": "OfferImageTall",
+        "url": "https://cdn1.epicgames.com/offer/a567c32599bf4d4fb609e424f3691b39/EGS_ThemsFightinHerds_Mane6Inc_S2_1200x1600-9793ee024c43026c5c2b1612c7a487d0"
+      },
+      {
+        "type": "Thumbnail",
+        "url": "https://cdn1.epicgames.com/offer/a567c32599bf4d4fb609e424f3691b39/EGS_ThemsFightinHerds_Mane6Inc_S2_1200x1600-9793ee024c43026c5c2b1612c7a487d0_1200x1600-9793ee024c43026c5c2b1612c7a487d0"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 2878900,
+        "originalPrice": 2878900,
+        "voucherDiscount": 0,
+        "discount": 0,
+        "currencyCode": "COP",
+        "currencyInfo": {
+          "decimals": 2
+        },
+        "fmtPrice": {
+          "originalPrice": "28.789 COP",
+          "discountPrice": "28.789 COP",
+          "intermediatePrice": "28.789 COP"
+        },
+        "dualPrice": null
+      }
+    },
+    "promotions": null
+  },
+  {
+    "id": "0623017cf9f341efbe07557f46beb4e8",
+    "title": "Firestone – Idle Clicker Online RPG",
+    "productSlug": null,
+    "urlSlug": "1185abfe7c554a1e8c528aba37bf3d0f",
+    "offerMappings": [
+      {
+        "pageSlug": "firestone-online-idle-rpg-bfd04b",
+        "pageType": "productHome"
+      }
+    ],
+    "catalogNs": {
+      "mappings": [
+        {
+          "pageSlug": "firestone-online-idle-rpg-bfd04b",
+          "pageType": "productHome"
+        }
+      ]
+    },
+    "keyImages": [
+      {
+        "type": "OfferImageWide",
+        "url": "https://cdn1.epicgames.com/spt-assets/69576a28f7154fe9a0dce97508da5163/firestone-online-idle-rpg-7mnjq.jpg"
+      },
+      {
+        "type": "OfferImageTall",
+        "url": "https://cdn1.epicgames.com/spt-assets/69576a28f7154fe9a0dce97508da5163/firestone-online-idle-rpg-ugxkr.jpg"
+      },
+      {
+        "type": "Thumbnail",
+        "url": "https://cdn1.epicgames.com/spt-assets/69576a28f7154fe9a0dce97508da5163/firestone-online-idle-rpg-ugxkr.jpg"
+      },
+      {
+        "type": "heroCarouselVideo",
+        "url": "com.epicgames.video.qs://9cf7e4dc-51bf-4c0d-b732-98908d1a17f4?cover=https%3A%2F%2Fcdn1.epicgames.com%2Fspt-assets%2F69576a28f7154fe9a0dce97508da5163%2Ffirestone-online-idle-rpg-video-2opvd.png"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 0,
+        "originalPrice": 0,
+        "voucherDiscount": 0,
+        "discount": 0,
+        "currencyCode": "COP",
+        "currencyInfo": {
+          "decimals": 2
+        },
+        "fmtPrice": {
+          "originalPrice": "0",
+          "discountPrice": "0",
+          "intermediatePrice": "0"
+        },
+        "dualPrice": null
+      }
+    },
+    "promotions": {
+      "promotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-11-26T16:00:00.000Z",
+              "endDate": "2026-12-03T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 0
+              }
+            }
+          ]
+        }
+      ],
+      "upcomingPromotionalOffers": []
+    }
+  },
+  {
+    "id": "f0a333114190492c84a9decd2bb43875",
+    "title": "Bread and Fred",
+    "productSlug": null,
+    "urlSlug": "3435439bd89847608f5299fb297d1466",
+    "offerMappings": [
+      {
+        "pageSlug": "bread-and-fred-1db362",
+        "pageType": "productHome"
+      }
+    ],
+    "catalogNs": {
+      "mappings": [
+        {
+          "pageSlug": "bread-and-fred-1db362",
+          "pageType": "productHome"
+        }
+      ]
+    },
+    "keyImages": [
+      {
+        "type": "OfferImageWide",
+        "url": "https://cdn1.epicgames.com/spt-assets/545b4dd8bb364c12b719268198a93ef3/bread-and-fred-3jnwn.jpg"
+      },
+      {
+        "type": "OfferImageTall",
+        "url": "https://cdn1.epicgames.com/spt-assets/545b4dd8bb364c12b719268198a93ef3/bread-and-fred-pr4o2.jpg"
+      },
+      {
+        "type": "Thumbnail",
+        "url": "https://cdn1.epicgames.com/spt-assets/545b4dd8bb364c12b719268198a93ef3/bread-and-fred-pr4o2.jpg"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 0,
+        "originalPrice": 3109900,
+        "voucherDiscount": 0,
+        "discount": 3109900,
+        "currencyCode": "COP",
+        "currencyInfo": {
+          "decimals": 2
+        },
+        "fmtPrice": {
+          "originalPrice": "31.099 COP",
+          "discountPrice": "0",
+          "intermediatePrice": "0"
+        },
+        "dualPrice": null
+      }
+    },
+    "promotions": {
+      "promotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-11-26T16:00:00.000Z",
+              "endDate": "2026-12-03T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 0
+              }
+            }
+          ]
+        }
+      ],
+      "upcomingPromotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-12-10T16:00:00.000Z",
+              "endDate": "2027-01-07T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 40
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "921e40c4c69f4d728914ca2a4f0aa407",
+    "title": "Eternal Threads",
+    "productSlug": null,
+    "urlSlug": "a9152a8924cc4e438f0e61106ec02f7d",
+    "offerMappings": [
+      {
+        "pageSlug": "eternal-threads-197169",
+        "pageType": "productHome"
+      }
+    ],
+    "catalogNs": {
+      "mappings": [
+        {
+          "pageSlug": "eternal-threads-197169",
+          "pageType": "productHome"
+        }
+      ]
+    },
+    "keyImages": [
+      {
+        "type": "OfferImageWide",
+        "url": "https://cdn1.epicgames.com/spt-assets/08813e055af64315b8a55b2e521f4e04/eternal-threads-1vm6i.jpg"
+      },
+      {
+        "type": "OfferImageTall",
+        "url": "https://cdn1.epicgames.com/spt-assets/08813e055af64315b8a55b2e521f4e04/eternal-threads-1v92y.jpg"
+      },
+      {
+        "type": "Thumbnail",
+        "url": "https://cdn1.epicgames.com/spt-assets/08813e055af64315b8a55b2e521f4e04/eternal-threads-1v92y.jpg"
+      }
+    ],
+    "price": {
+      "totalPrice": {
+        "discountPrice": 829980,
+        "originalPrice": 4149900,
+        "voucherDiscount": 0,
+        "discount": 3319920,
+        "currencyCode": "COP",
+        "currencyInfo": {
+          "decimals": 2
+        },
+        "fmtPrice": {
+          "originalPrice": "41.499 COP",
+          "discountPrice": "8300 COP",
+          "intermediatePrice": "8300 COP"
+        },
+        "dualPrice": null
+      }
+    },
+    "promotions": {
+      "promotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-11-27T16:00:00.000Z",
+              "endDate": "2026-12-01T15:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 20
+              }
+            }
+          ]
+        }
+      ],
+      "upcomingPromotionalOffers": [
+        {
+          "promotionalOffers": [
+            {
+              "startDate": "2026-12-10T16:00:00.000Z",
+              "endDate": "2027-01-07T16:00:00.000Z",
+              "discountSetting": {
+                "discountType": "PERCENTAGE",
+                "discountPercentage": 20
+              }
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

@@ -1,7 +1,7 @@
-export type Category = "tecnologia" | "ropa";
+export type Category = "tecnologia" | "ropa" | "juegos";
 
 /** Tipo de producto que importa para decidir la tarifa de IVA. */
-export type ProductType = "computador" | "celular" | "tablet" | "tecnologia" | "ropa";
+export type ProductType = "computador" | "celular" | "tablet" | "tecnologia" | "ropa" | "juego";
 
 export interface PriceBreakdown {
   /** Precio antes de IVA, en COP. */
@@ -41,6 +41,8 @@ export interface Deal {
   savings: number;
   /** Descuentos >80 % suelen venir de precios "antes" inflados: se avisa en la UI. */
   suspicious: boolean;
+  /** Etiqueta corta destacada, p. ej. "Gratis hasta 4 dic". */
+  badge?: string;
 }
 
 export interface SourceStatus {

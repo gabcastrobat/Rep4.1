@@ -4,10 +4,12 @@ import { formatCop } from "@/lib/format";
 export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string }) {
   const { price } = deal;
   const hasDiscount = deal.discountPct > 0 && deal.referencePrice;
+  const isGame = deal.category === "juegos";
+  const isFree = price.total === 0;
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-[0_12px_40px_-20px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-      <div className="relative aspect-square bg-white">
+      <div className={`relative ${isGame ? "aspect-video bg-[#0b0d0a]" : "aspect-square bg-white"}`}>
         {deal.image ? (
           // Las imágenes vienen de CDNs distintos por tienda; <img> evita configurar cada dominio.
           // eslint-disable-next-line @next/next/no-img-element
@@ -16,7 +18,9 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
             alt={deal.title}
             loading="lazy"
             decoding="async"
-            className="size-full object-contain p-4 transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+            className={`size-full transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none ${
+              isGame ? "object-cover" : "object-contain p-4"
+            }`}
           />
         ) : (
           <div className="grid size-full place-items-center text-sm text-neutral-400">Sin imagen</div>
@@ -30,6 +34,11 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
         {hasDiscount ? (
           <span className="absolute right-2 top-2 rounded-full bg-hot px-2.5 py-1 font-display text-sm font-bold text-white tabular">
             −{deal.discountPct}%
+          </span>
+        ) : null}
+        {deal.badge ? (
+          <span className="absolute bottom-2 left-2 rounded-full bg-lime px-2.5 py-1 text-[11px] font-bold text-[#12150f] sm:bottom-3 sm:left-3">
+            {deal.badge}
           </span>
         ) : null}
       </div>
@@ -48,10 +57,18 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
               Antes <span className="line-through">{formatCop(deal.referencePrice!)}</span>
             </p>
           ) : null}
-          <p className="font-display text-xl font-bold tracking-tight tabular sm:text-2xl">{formatCop(price.total)}</p>
+          <p className="font-display text-xl font-bold tracking-tight tabular sm:text-2xl">
+            {isFree ? "Gratis" : formatCop(price.total)}
+          </p>
           <p className="text-xs text-muted">
-            Total con impuestos ·{" "}
-            <span className={price.ivaRate === 0 ? "font-semibold text-lime-ink" : ""}>{price.taxLabel}</span>
+            {isFree ? (
+              hasDiscount ? "Reclámalo y es tuyo para siempre" : "Juego gratuito"
+            ) : (
+              <>
+                Total con impuestos ·{" "}
+                <span className={price.ivaRate === 0 ? "font-semibold text-lime-ink" : ""}>{price.taxLabel}</span>
+              </>
+            )}
           </p>
           {hasDiscount ? (
             <p className="mt-1 text-xs font-semibold text-hot tabular">Ahorras {formatCop(deal.savings)}</p>
@@ -82,7 +99,7 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
             </div>
             {price.sourceCurrency !== "COP" ? (
               <p className="pt-1 text-muted">
-                Convertido de {price.sourceCurrency} a {formatCop(price.fxRate)} por unidad.
+                1 {price.sourceCurrency} = {formatCop(price.fxRate)} (TRM del día).
               </p>
             ) : null}
             {price.taxNote ? <p className="pt-1 leading-relaxed text-muted">{price.taxNote}</p> : null}
