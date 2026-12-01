@@ -4,7 +4,7 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 
 ## Qué hace
 
-- **Búsqueda en vivo** en 12 tiendas a la vez: Olímpica, Panamericana y Jumbo (tecnología); Arturo Calle, Tennis, Studio F, Vélez, Offcorss y Pilatos (ropa); y Steam, PlayStation Store y Epic Games (juegos).
+- **Búsqueda en vivo** en 13 tiendas a la vez: Olímpica, Panamericana y Jumbo (tecnología); Falabella (tecnología y ropa); Arturo Calle, Tennis, Studio F, Vélez, Offcorss y Pilatos (ropa); y Steam, PlayStation Store y Epic Games (juegos).
 - **Vitrina del día**: cada mañana un job de Vercel recorre búsquedas destacadas (portátil, celular, TV, jean, chaqueta…), las ofertas de Steam, las más vendidas en oferta de PlayStation y los juegos gratis de Epic, y arma el top de descuentos.
 - **Precio final en COP**: si una tienda publica en otra moneda se convierte con la TRM oficial del día (datos.gov.co).
 - **Desglose de impuestos** por producto, con la regla aplicada.
@@ -56,6 +56,7 @@ components/                DealsExplorer (búsqueda, filtros), DealCard, ThemeTo
 lib/
   stores.ts                Tiendas configuradas
   vtex.ts                  Cliente del catálogo público de VTEX + normalización
+  falabella.ts             Resultados de la página de búsqueda de Falabella
   steam.ts                 Búsqueda de Steam (precios en COP)
   playstation.ts           Ofertas de PlayStation Store (precios en USD)
   epic.ts                  Juegos gratis y promociones de Epic Games
@@ -74,13 +75,21 @@ tests/                     Vitest
 
 Si la tienda corre sobre VTEX (muchas en Colombia), basta con agregarla en `lib/stores.ts`. Revisa antes que responda `https://<host>/api/catalog_system/pub/products/search?ft=camisa&_from=0&_to=0`.
 
+### Falabella
+
+Se leen los resultados que la página de búsqueda trae embebidos (`__NEXT_DATA__`). Cada producto tiene un código de categoría: `G19…` es tecnología y `G08…` es ropa; lo demás (hogar, belleza…) se descarta. Se muestra el mejor precio abierto a todos; el precio con tarjeta CMR va aparte como etiqueta. Incluye productos de vendedores del marketplace.
+
 ### Juegos: qué cubre cada tienda
 
 - **Steam**: búsqueda en todo el catálogo y la página de ofertas, con precios regionales en COP.
 - **PlayStation Store**: no tiene búsqueda pública; se traen las 300 ofertas más vendidas del mes (juegos completos) y se busca dentro de ellas. Los descuentos exclusivos de PS Plus se omiten.
 - **Epic Games**: su catálogo completo está detrás de Cloudflare; se usan los juegos gratis de la semana y las promociones destacadas que expone su endpoint público.
 
-Tiendas que se probaron y **no** se incluyeron: Éxito y Koaj (bloquean peticiones automáticas), Mercado Libre (su API de búsqueda ahora exige token), Falabella y Alkosto (no exponen una API pública de catálogo).
+Tiendas que se probaron y **no** se incluyeron:
+
+- **Mercado Libre**: su API de búsqueda responde 403 sin token y la página de resultados redirige a una verificación anti-bots. Haría falta una app registrada en su portal de desarrolladores, y no está confirmado que la búsqueda acepte ese token.
+- **Alkosto / Ktronix**: su búsqueda usa Algolia con una llave incrustada en la web; usarla desde un servidor ajeno no está autorizado, así que se descartó.
+- **Éxito y Koaj**: bloquean peticiones automáticas (Cloudflare).
 
 ---
 

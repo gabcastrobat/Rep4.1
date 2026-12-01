@@ -26,7 +26,7 @@ export const computerCap = () => Math.round(TAX_RULES.uvt * TAX_RULES.computerCa
 export const mobileCap = () => Math.round(TAX_RULES.uvt * TAX_RULES.mobileCapUvt);
 
 const ACCESSORY =
-  /\b(funda|estuche|forro|cargador|cable|protector|vidrio|templado|mouse|teclado|maleta|morral|mochila|base refrigerante|soporte|adaptador|bater[ií]a|l[aá]piz|stylus|pel[ií]cula|correa|hub|dock|repuesto|carcasa|skin|sticker)\b/i;
+  /\b(funda|estuche|forro|cargador|cable|protector|vidrio|templado|mouse|teclado|maleta|morral|mochila|base refrigerante|soporte|adaptador|bater[ií]a|l[aá]piz|stylus|pel[ií]cula|correa|hub|dock|repuesto|carcasa|skin|sticker|aud[ií]fonos?|auriculares|manos libres|buds|airpods|parlantes?|smartwatch|reloj|power ?bank)\b/i;
 
 const STARTS_COMPUTER = /^(computador|port[aá]til|laptop|notebook|macbook|chromebook|all[ -]in[ -]one|pc )/i;
 const STARTS_PHONE = /^(celular|smartphone|tel[eé]fono (m[oó]vil|celular)|iphone)/i;
