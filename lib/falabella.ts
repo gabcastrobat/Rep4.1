@@ -1,6 +1,7 @@
 import { formatCop } from "./format";
 import { GAME_UA } from "./games";
 import type { StoreConfig } from "./stores";
+import { detectGender } from "./gender";
 import { computeTax, detectProductType } from "./tax";
 import type { Category, Deal } from "./types";
 
@@ -79,6 +80,7 @@ export function falabellaResultToDeal(r: FalabellaResult, store: StoreConfig): D
     discountPct,
     savings,
     suspicious: discountPct > 80,
+    gender: category === "ropa" ? detectGender(r.displayName) : undefined,
     badge: cmr && cmr < current ? `Con CMR ${formatCop(cmr)}` : undefined,
   };
 }

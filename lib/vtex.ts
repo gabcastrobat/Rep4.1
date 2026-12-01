@@ -1,5 +1,6 @@
 import type { StoreConfig } from "./stores";
 import type { Category, Deal } from "./types";
+import { detectGender } from "./gender";
 import { computeTax, detectProductType } from "./tax";
 
 /** Subconjunto de la respuesta de /api/catalog_system/pub/products/search que usamos. */
@@ -42,8 +43,13 @@ function segments(path: string | undefined): string[] {
 }
 
 /** Ubica el producto en tecnología o ropa. Devuelve null si no es de ninguna de las dos. */
+/** Lo que algunas marcas de moda venden aparte de ropa (Lili Pink: perfumes, maquillaje, hogar). */
+const NOT_FASHION = /(belleza|perfum|splash|maquillaje|cuidado (facial|corporal)|hogar|decoraci|mascota)/i;
+
 export function classify(p: VtexProduct, store: StoreConfig): Category | null {
-  if (store.categories.length === 1 && store.categories[0] === "ropa") return "ropa";
+  if (store.categories.length === 1 && store.categories[0] === "ropa") {
+    return NOT_FASHION.test(p.categories?.[0] ?? "") ? null : "ropa";
+  }
 
   const segs = segments(p.categories?.[0]);
   const leaf = segs.length > 1 ? segs.slice(1).join(" / ") : segs.join(" / ");
@@ -141,6 +147,7 @@ export function normalizeVtexProduct(p: VtexProduct, store: StoreConfig, fxToCop
     discountPct,
     savings,
     suspicious: discountPct > 80,
+    gender: category === "ropa" ? detectGender(p.productName, p.categories ?? [], store.defaultGender) : undefined,
   };
 }
 

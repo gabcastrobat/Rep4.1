@@ -1,3 +1,5 @@
+import type { Gender } from "./gender";
+
 export type Category = "tecnologia" | "ropa" | "juegos";
 
 /** Tipo de producto que importa para decidir la tarifa de IVA. */
@@ -43,6 +45,8 @@ export interface Deal {
   suspicious: boolean;
   /** Etiqueta corta destacada, p. ej. "Gratis hasta 4 dic". */
   badge?: string;
+  /** Solo ropa: para quién es la prenda. */
+  gender?: Gender;
 }
 
 export interface SourceStatus {

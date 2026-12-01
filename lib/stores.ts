@@ -1,3 +1,4 @@
+import type { Gender } from "./gender";
 import type { Category } from "./types";
 
 export type StoreKind = "vtex" | "falabella" | "steam" | "playstation" | "epic";
@@ -20,6 +21,8 @@ export interface StoreConfig {
    * PlayStation Store cobra en dólares sin IVA: el banco retiene el 19 % al pagar, así que va en `false`.
    */
   pricesIncludeTax: boolean;
+  /** Marca de un solo público (p. ej. Naf Naf → mujer): se usa si la prenda no dice para quién es. */
+  defaultGender?: Gender;
 }
 
 export const STORES: StoreConfig[] = [
@@ -32,16 +35,16 @@ export const STORES: StoreConfig[] = [
   // Ropa
   { kind: "vtex", id: "arturocalle", name: "Arturo Calle", host: "www.arturocalle.com", categories: ["ropa"], color: "#1F2A44", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "tennis", name: "Tennis", host: "www.tennis.com.co", categories: ["ropa"], color: "#111111", currency: "COP", pricesIncludeTax: true },
-  { kind: "vtex", id: "studiof", name: "Studio F", host: "www.studiof.com.co", categories: ["ropa"], color: "#B0005B", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "studiof", name: "Studio F", host: "www.studiof.com.co", categories: ["ropa"], defaultGender: "mujer", color: "#B0005B", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "velez", name: "Vélez", host: "www.velez.com.co", categories: ["ropa"], color: "#7A4A2A", currency: "COP", pricesIncludeTax: true },
-  { kind: "vtex", id: "offcorss", name: "Offcorss", host: "www.offcorss.com", categories: ["ropa"], color: "#F39200", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "offcorss", name: "Offcorss", host: "www.offcorss.com", categories: ["ropa"], defaultGender: "ninos", color: "#F39200", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "pilatos", name: "Pilatos", host: "www.pilatos.com", categories: ["ropa"], color: "#5B5B5B", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "chevignon", name: "Chevignon", host: "www.chevignon.com.co", categories: ["ropa"], color: "#14213D", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "americanino", name: "Americanino", host: "www.americanino.com", categories: ["ropa"], color: "#7B2D26", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "rifle", name: "Rifle", host: "www.rifle.com.co", categories: ["ropa"], color: "#B71C1C", currency: "COP", pricesIncludeTax: true },
-  { kind: "vtex", id: "nafnaf", name: "Naf Naf", host: "www.nafnaf.com.co", categories: ["ropa"], color: "#C2185B", currency: "COP", pricesIncludeTax: true },
-  { kind: "vtex", id: "ela", name: "Ela", host: "www.ela.com.co", categories: ["ropa"], color: "#7B1FA2", currency: "COP", pricesIncludeTax: true },
-  { kind: "vtex", id: "lilipink", name: "Lili Pink", host: "www.lilipink.com", categories: ["ropa"], color: "#E0457B", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "nafnaf", name: "Naf Naf", host: "www.nafnaf.com.co", categories: ["ropa"], defaultGender: "mujer", color: "#C2185B", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "ela", name: "Ela", host: "www.ela.com.co", categories: ["ropa"], defaultGender: "mujer", color: "#7B1FA2", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "lilipink", name: "Lili Pink", host: "www.lilipink.com", categories: ["ropa"], defaultGender: "mujer", color: "#E0457B", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "bosi", name: "Bosi", host: "www.bosi.com.co", categories: ["ropa"], color: "#8B5E34", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "mariohernandez", name: "Mario Hernández", host: "www.mariohernandez.com.co", categories: ["ropa"], color: "#5A3825", currency: "COP", pricesIncludeTax: true },
   // Juegos digitales

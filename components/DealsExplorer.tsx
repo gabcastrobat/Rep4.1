@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DealCard, DealCardSkeleton } from "./DealCard";
+import { matchesGender, type Gender } from "@/lib/gender";
 import { STORES } from "@/lib/stores";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import type { Category, Deal, SearchResult } from "@/lib/types";
@@ -30,6 +31,14 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: "precio-asc", label: "Precio: menor a mayor" },
   { id: "precio-desc", label: "Precio: mayor a menor" },
 ];
+
+const GENDERS: { id: Gender | "todos"; label: string }[] = [
+  { id: "todos", label: "Todo" },
+  { id: "mujer", label: "Mujer" },
+  { id: "hombre", label: "Hombre" },
+  { id: "ninos", label: "Niños" },
+];
+const GENDER_PARAMS = new Set(["mujer", "hombre", "ninos"]);
 
 const PAGE = 24;
 const storeColor = (id: string) => STORES.find((s) => s.id === id)?.color ?? "#444";
@@ -62,6 +71,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
   const [stores, setStores] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<Sort>("relevancia");
   const [onlyDiscount, setOnlyDiscount] = useState(false);
+  const [gender, setGender] = useState<Gender | "todos">("todos");
   const [visible, setVisible] = useState(PAGE);
   const [now, setNow] = useState<number | null>(null);
   const resultsRef = useRef<HTMLDivElement>(null);
@@ -72,6 +82,8 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
     const q = params.get("q") ?? "";
     const cat = params.get("cat");
     if (cat === "tecnologia" || cat === "ropa" || cat === "juegos") setCategory(cat);
+    const g = params.get("g");
+    if (cat === "ropa" && g && GENDER_PARAMS.has(g)) setGender(g as Gender);
     if (q) {
       setInput(q);
       setQuery(q);
@@ -99,9 +111,10 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
     const params = new URLSearchParams();
     if (query) params.set("q", query);
     if (category !== "todo") params.set("cat", category);
+    if (category === "ropa" && gender !== "todos") params.set("g", gender);
     const qs = params.toString();
     window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
-  }, [query, category]);
+  }, [query, category, gender]);
 
   // Búsqueda en vivo.
   useEffect(() => {
@@ -128,7 +141,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
     return () => ctrl.abort();
   }, [query, category]);
 
-  useEffect(() => setVisible(PAGE), [query, category, stores, sort, onlyDiscount]);
+  useEffect(() => setVisible(PAGE), [query, category, stores, sort, onlyDiscount, gender]);
 
   const runSearch = useCallback((q: string) => {
     const clean = q.trim();
@@ -143,10 +156,16 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
   const deals = useMemo(() => {
     let list = source?.deals ?? [];
     if (category !== "todo") list = list.filter((d) => d.category === category);
+    if (category === "ropa") list = list.filter((d) => matchesGender(d.gender, gender));
     if (stores.size) list = list.filter((d) => stores.has(d.storeId));
     if (onlyDiscount) list = list.filter((d) => d.discountPct > 0);
     return sortDeals(list, sort);
-  }, [source, category, stores, onlyDiscount, sort]);
+  }, [source, category, stores, onlyDiscount, sort, gender]);
+
+  const genderCounts = useMemo(() => {
+    const ropa = (source?.deals ?? []).filter((d) => d.category === "ropa");
+    return Object.fromEntries(GENDERS.map((g) => [g.id, ropa.filter((d) => matchesGender(d.gender, g.id)).length]));
+  }, [source]);
 
   const counts = useMemo(() => {
     const all = source?.deals ?? [];
@@ -304,6 +323,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
                 onClick={() => {
                   setCategory(t.id);
                   setStores(new Set());
+                  setGender("todos");
                 }}
                 className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-[13px] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
                   active ? "bg-ink text-bg" : "border border-line bg-surface text-ink hover:border-ink/40"
@@ -320,6 +340,34 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
             );
           })}
         </div>
+
+        {/* Género (solo ropa) */}
+        {category === "ropa" ? (
+          <div
+            className="mt-3 inline-flex w-full rounded-full border border-line bg-surface p-1 sm:w-auto"
+            role="radiogroup"
+            aria-label="Para quién"
+          >
+            {GENDERS.map((g) => {
+              const active = gender === g.id;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setGender(g.id)}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold transition sm:flex-none sm:px-4 ${
+                    active ? "bg-lime text-[#12150f]" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {g.label}
+                  {source ? <span className="tabular hidden text-xs opacity-70 sm:inline">{genderCounts[g.id]}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
 
         {/* Tiendas */}
         <div className="mt-3 flex flex-wrap gap-2" aria-label="Filtrar por tienda">

@@ -193,7 +193,7 @@ async function searchLive(query: string, category: Category | "todo"): Promise<S
 }
 
 /** Cachea cada búsqueda 15 minutos para no golpear a las tiendas con cada tecla. */
-const searchCached = unstable_cache(searchLive, ["search-v7"], { revalidate: 60 * 15, tags: ["search"] });
+const searchCached = unstable_cache(searchLive, ["search-v8"], { revalidate: 60 * 15, tags: ["search"] });
 
 export function normalizeQuery(q: string): string {
   return q.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
@@ -236,7 +236,7 @@ async function buildDailyDeals(): Promise<SearchResult> {
   };
 }
 
-export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v6"], {
+export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v7"], {
   revalidate: 60 * 60 * 24,
   tags: [DAILY_TAG],
 });
