@@ -1,0 +1,34 @@
+{
+  "productId": "2351266",
+  "productName": "Computador Portatil Hp 15-Fd0131La Core I3-N305 8Gb 512Gb Ssd 15.6 Fhd Tactil Windows 11",
+  "brand": "Hp",
+  "linkText": "computador-portatil-hp-15-fd0131la-core-i3-n305-8gb-512gb-ssd-15-6-fhd-tactil-windows-11",
+  "categories": [
+    "/Electrodomésticos y Tecnología/Accesorios de informática/Computadores/",
+    "/Electrodomésticos y Tecnología/Accesorios de informática/",
+    "/Electrodomésticos y Tecnología/"
+  ],
+  "items": [
+    {
+      "itemId": "2351266",
+      "images": [
+        {
+          "imageUrl": "https://olimpica.vteximg.com.br/arquivos/ids/2521966/198990787213-1.jpg?v=639305476103200000"
+        }
+      ],
+      "sellers": [
+        {
+          "sellerId": "1",
+          "commertialOffer": {
+            "Price": 1799640,
+            "ListPrice": 4999000,
+            "PriceWithoutDiscount": 1799640,
+            "AvailableQuantity": 100,
+            "IsAvailable": true,
+            "Tax": 0
+          }
+        }
+      ]
+    }
+  ]
+}
