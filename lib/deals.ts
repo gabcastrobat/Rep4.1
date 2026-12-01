@@ -1,13 +1,16 @@
 import { unstable_cache } from "next/cache";
 import { getUsdCop } from "./fx";
-import { storesFor, type StoreConfig } from "./stores";
+import { epicElementToDeal, fetchEpicPromotions } from "./epic";
+import { fetchPlayStationDeals, psProductToDeal } from "./playstation";
+import { fetchSteam, steamRowToDeal } from "./steam";
+import { storeById, storesFor, type StoreConfig } from "./stores";
 import type { Category, Deal, SearchResult, SourceStatus } from "./types";
-import { fetchVtexProducts, matchesQuery, normalizeVtexProduct } from "./vtex";
+import { fetchVtexProducts, matchesQuery, matchesText, normalizeVtexProduct } from "./vtex";
 
 export const DAILY_TAG = "ofertas-del-dia";
 
 /** Búsquedas con las que se arma la vitrina diaria. */
-export const FEATURED_QUERIES: Record<Category, string[]> = {
+export const FEATURED_QUERIES: Record<"tecnologia" | "ropa", string[]> = {
   tecnologia: ["portatil", "celular", "televisor", "audifonos", "tablet", "smartwatch", "monitor", "consola"],
   ropa: ["camisa", "jean", "chaqueta", "vestido", "tenis", "blusa", "buzo", "pantalon"],
 };
@@ -96,22 +99,63 @@ interface Job {
   store: StoreConfig;
   query: string;
   category: Category | "todo";
+  /** "search": lo que escribió la persona. "daily": la vitrina del día. */
+  mode: "search" | "daily";
 }
 
-async function runJobs(
-  jobs: Job[],
-  count: number,
-  orderBy: string | undefined,
-  strict = false,
-): Promise<{ deals: Deal[]; sources: SourceStatus[] }> {
+const isDeal = (d: Deal | null): d is Deal => d !== null;
+
+/** PlayStation no tiene búsqueda pública: se traen las 300 ofertas más vendidas y se filtra aquí. */
+const getPlayStationDeals = unstable_cache(
+  async (usdCop: number) => {
+    const store = storeById("playstation")!;
+    return (await fetchPlayStationDeals(300)).map((p) => psProductToDeal(p, store, usdCop)).filter(isDeal);
+  },
+  ["ps-deals-v2"],
+  { revalidate: 60 * 60 * 3, tags: [DAILY_TAG] },
+);
+
+const getEpicDeals = unstable_cache(
+  async () => {
+    const store = storeById("epic")!;
+    return (await fetchEpicPromotions()).map((e) => epicElementToDeal(e, store)).filter(isDeal);
+  },
+  ["epic-deals-v1"],
+  { revalidate: 60 * 60 * 3, tags: [DAILY_TAG] },
+);
+
+async function fetchJob(job: Job, usdCop: number): Promise<Deal[]> {
+  const { store, query, mode } = job;
+  const daily = mode === "daily";
+  switch (store.kind) {
+    case "vtex": {
+      const products = await fetchVtexProducts(store, query, daily ? { count: 12, orderBy: "OrderByBestDiscountDESC" } : { count: 24 });
+      return products
+        .filter((p) => daily || matchesQuery(p, query))
+        .map((p) => normalizeVtexProduct(p, store, usdCop))
+        .filter(isDeal);
+    }
+    case "steam": {
+      const rows = await fetchSteam(daily ? { specials: true, count: 80 } : { term: query, count: 30 });
+      const deals = rows.map((r) => steamRowToDeal(r, store));
+      return daily ? deals.filter((d) => d.discountPct > 0) : deals.filter((d) => matchesText(d.title, query));
+    }
+    case "playstation": {
+      const deals = await getPlayStationDeals(Math.round(usdCop));
+      return daily ? deals.slice(0, 120) : deals.filter((d) => matchesText(d.title, query));
+    }
+    case "epic": {
+      const deals = await getEpicDeals();
+      return daily ? deals : deals.filter((d) => matchesText(d.title, query));
+    }
+  }
+}
+
+async function runJobs(jobs: Job[]): Promise<{ deals: Deal[]; sources: SourceStatus[] }> {
   const fx = await getUsdCop();
-  const settled = await pool(jobs, 8, async (job) => {
-    const products = await fetchVtexProducts(job.store, job.query, { count, orderBy });
-    return products
-      .filter((p) => !strict || matchesQuery(p, job.query))
-      .map((p) => normalizeVtexProduct(p, job.store, fx.usdCop))
-      .filter((d): d is Deal => d !== null && (job.category === "todo" || d.category === job.category));
-  });
+  const settled = await pool(jobs, 8, async (job) =>
+    (await fetchJob(job, fx.usdCop)).filter((d) => job.category === "todo" || d.category === job.category),
+  );
 
   const byStore = new Map<string, SourceStatus>();
   const deals: Deal[] = [];
@@ -132,15 +176,15 @@ async function runJobs(
 
 /** Búsqueda en vivo en todas las tiendas de la categoría. */
 async function searchLive(query: string, category: Category | "todo"): Promise<SearchResult> {
-  const jobs = storesFor(category).map((store) => ({ store, query, category }));
-  const { deals, sources } = await runJobs(jobs, 24, undefined, true);
+  const jobs: Job[] = storesFor(category).map((store) => ({ store, query, category, mode: "search" }));
+  const { deals, sources } = await runJobs(jobs);
   if (sources.every((s) => !s.ok)) throw new Error("Ninguna tienda respondió");
   // "Recomendado" en búsqueda = relevancia de cada tienda, intercalando tiendas.
   return { query, category, deals: interleaveByStore(collapseVariants(deals)), sources, fetchedAt: new Date().toISOString() };
 }
 
 /** Cachea cada búsqueda 15 minutos para no golpear a las tiendas con cada tecla. */
-const searchCached = unstable_cache(searchLive, ["search-v3"], { revalidate: 60 * 15, tags: ["search"] });
+const searchCached = unstable_cache(searchLive, ["search-v5"], { revalidate: 60 * 15, tags: ["search"] });
 
 export function normalizeQuery(q: string): string {
   return q.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
@@ -153,27 +197,33 @@ export async function searchDeals(rawQuery: string, category: Category | "todo")
 /** Vitrina diaria: las búsquedas destacadas ordenadas por mayor descuento. */
 async function buildDailyDeals(): Promise<SearchResult> {
   const jobs: Job[] = [];
-  for (const category of ["tecnologia", "ropa"] as Category[]) {
+  for (const category of ["tecnologia", "ropa"] as const) {
     for (const store of storesFor(category)) {
-      for (const query of FEATURED_QUERIES[category]) jobs.push({ store, query, category });
+      for (const query of FEATURED_QUERIES[category]) jobs.push({ store, query, category, mode: "daily" });
     }
   }
-  const { deals, sources } = await runJobs(jobs, 12, "OrderByBestDiscountDESC");
+  // Epic primero: sus juegos gratis de la semana encabezan la sección.
+  for (const id of ["epic", "steam", "playstation"]) {
+    jobs.push({ store: storeById(id)!, query: "", category: "juegos", mode: "daily" });
+  }
+  const { deals, sources } = await runJobs(jobs);
   if (deals.length === 0) throw new Error("Sin ofertas: no se cachea un resultado vacío");
 
   const top = (c: Category) =>
     interleaveByStore(collapseVariants(rankDeals(deals.filter((d) => d.category === c && d.discountPct >= 10)))).slice(0, 72);
+  // En juegos se respeta el orden de cada tienda (más vendidos/destacados) en vez de ordenar por % de descuento.
+  const games = interleaveByStore(deals.filter((d) => d.category === "juegos" && d.discountPct >= 10)).slice(0, 90);
 
   return {
     query: "",
     category: "todo",
-    deals: [...top("tecnologia"), ...top("ropa")],
+    deals: [...top("tecnologia"), ...top("ropa"), ...games],
     sources,
     fetchedAt: new Date().toISOString(),
   };
 }
 
-export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v1"], {
+export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v3"], {
   revalidate: 60 * 60 * 24,
   tags: [DAILY_TAG],
 });

@@ -70,13 +70,18 @@ function stem(word: string): string {
   return word;
 }
 
-/** ¿Todas las palabras de la búsqueda aparecen en nombre, marca o categoría? */
-export function matchesQuery(p: VtexProduct, query: string): boolean {
-  const haystack = fold(`${p.productName} ${p.brand ?? ""} ${(p.categories ?? []).join(" ")}`);
+/** ¿Todas las palabras de la búsqueda aparecen en el texto? Ignora tildes, mayúsculas y plurales. */
+export function matchesText(text: string, query: string): boolean {
+  const haystack = fold(text);
   const tokens = fold(query)
     .split(/[^a-z0-9]+/)
     .filter((t) => t.length > 1 && !STOPWORDS.has(t));
   return tokens.every((t) => haystack.includes(stem(t)));
+}
+
+/** ¿Todas las palabras de la búsqueda aparecen en nombre, marca o categoría? */
+export function matchesQuery(p: VtexProduct, query: string): boolean {
+  return matchesText(`${p.productName} ${p.brand ?? ""} ${(p.categories ?? []).join(" ")}`, query);
 }
 
 export function resizeVtexImage(url: string | undefined, size = 400): string | undefined {

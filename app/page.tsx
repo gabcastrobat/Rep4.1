@@ -45,7 +45,7 @@ export default async function Home() {
               <span className="absolute inline-flex size-full animate-ping rounded-full bg-lime opacity-75 motion-reduce:animate-none" />
               <span className="relative inline-flex size-2 rounded-full bg-lime" />
             </span>
-            {STORES.length} tiendas colombianas en tiempo real
+            {STORES.length} tiendas en tiempo real
           </p>
           <h1 className="mt-5 font-display text-4xl font-bold leading-[1.05] tracking-tight text-balance sm:text-6xl">
             ¡Pilas! Las mejores ofertas,{" "}
@@ -55,8 +55,8 @@ export default async function Home() {
             </span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-muted text-pretty sm:text-lg">
-            Tecnología y ropa de varias tiendas en un solo lugar. Cada precio en pesos colombianos, con el desglose
-            de cuánto es producto y cuánto es impuesto.
+            Tecnología, ropa y videojuegos de varias tiendas en un solo lugar. Cada precio en pesos colombianos, con
+            el desglose de cuánto es producto y cuánto es impuesto.
           </p>
         </section>
 
@@ -84,13 +84,18 @@ export default async function Home() {
             <Rule title="Celulares y tabletas excluidos">
               Hasta {TAX_RULES.mobileCapUvt} UVT ({formatCop(mobileCap())}) no pagan IVA. Por encima, {ivaPct} %.
             </Rule>
+            <Rule title="Juegos digitales">
+              Steam y Epic cobran en pesos con el IVA del {ivaPct} % incluido. PlayStation Store cobra en dólares: lo
+              pasamos con la TRM ({formatCop(fx.usdCop)}) y sumamos el {ivaPct} % de IVA que retiene tu banco.
+            </Rule>
             <Rule title={`UVT ${TAX_RULES.year}: ${formatCop(TAX_RULES.uvt)}`}>
               Resolución DIAN 000238 de 2025. Precios en otra moneda se convierten con la TRM del día.
             </Rule>
           </ul>
           <p className="text-xs text-muted md:col-span-2">
             El desglose es una estimación informativa; la factura de la tienda manda. Los precios pueden cambiar y no
-            incluyen envío. Pilas no está afiliado a ninguna de las tiendas.
+            incluyen envío. En compras en dólares tu banco puede usar otra tasa de cambio y cobrar comisión. Pilas no
+            está afiliado a ninguna de las tiendas.
           </p>
         </section>
       </main>

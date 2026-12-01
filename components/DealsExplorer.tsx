@@ -13,12 +13,14 @@ const TABS: { id: Cat; label: string; emoji: string }[] = [
   { id: "todo", label: "Todo", emoji: "✦" },
   { id: "tecnologia", label: "Tecnología", emoji: "⌁" },
   { id: "ropa", label: "Ropa", emoji: "✂" },
+  { id: "juegos", label: "Juegos", emoji: "▶" },
 ];
 
 const SUGGESTIONS: Record<Cat, string[]> = {
-  todo: ["Portátil", "iPhone", "Audífonos", "Smart TV", "Jean", "Chaqueta", "Tenis", "Vestido"],
+  todo: ["Portátil", "iPhone", "Audífonos", "Smart TV", "Jean", "Chaqueta", "GTA", "EA Sports FC"],
   tecnologia: ["Portátil", "iPhone", "Samsung Galaxy", "Audífonos", "Smart TV", "Tablet", "PlayStation", "Smartwatch"],
   ropa: ["Jean", "Chaqueta", "Camisa", "Vestido", "Tenis", "Buzo", "Blusa", "Pantalón"],
+  juegos: ["EA Sports FC", "Call of Duty", "Grand Theft Auto", "Resident Evil", "Spider-Man", "Elden Ring", "Minecraft", "Hollow Knight"],
 };
 
 const SORTS: { id: Sort; label: string }[] = [
@@ -69,7 +71,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
     const params = new URLSearchParams(window.location.search);
     const q = params.get("q") ?? "";
     const cat = params.get("cat");
-    if (cat === "tecnologia" || cat === "ropa") setCategory(cat);
+    if (cat === "tecnologia" || cat === "ropa" || cat === "juegos") setCategory(cat);
     if (q) {
       setInput(q);
       setQuery(q);
@@ -152,6 +154,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
       todo: all.length,
       tecnologia: all.filter((d) => d.category === "tecnologia").length,
       ropa: all.filter((d) => d.category === "ropa").length,
+      juegos: all.filter((d) => d.category === "juegos").length,
     };
   }, [source]);
 
@@ -290,7 +293,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
         </div>
 
         {/* Categorías */}
-        <div className="mt-6 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Categoría">
+        <div className="mt-6 grid grid-cols-4 gap-1.5 sm:flex sm:gap-2" role="tablist" aria-label="Categoría">
           {TABS.map((t) => {
             const active = category === t.id;
             return (
@@ -302,14 +305,16 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
                   setCategory(t.id);
                   setStores(new Set());
                 }}
-                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-semibold transition sm:gap-2 sm:px-4 ${
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-[13px] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
                   active ? "bg-ink text-bg" : "border border-line bg-surface text-ink hover:border-ink/40"
                 }`}
               >
-                <span aria-hidden>{t.emoji}</span>
+                <span aria-hidden className="hidden sm:inline">
+                  {t.emoji}
+                </span>
                 {t.label}
                 {source ? (
-                  <span className={`tabular text-xs ${active ? "opacity-70" : "text-muted"}`}>{counts[t.id]}</span>
+                  <span className={`tabular hidden text-xs sm:inline ${active ? "opacity-70" : "text-muted"}`}>{counts[t.id]}</span>
                 ) : null}
               </button>
             );
@@ -341,6 +346,12 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
             </button>
           ) : null}
         </div>
+
+        {query && (category === "juegos" || category === "todo") && !loading ? (
+          <p className="mt-4 text-xs text-muted">
+            En PlayStation Store y Epic Games buscamos dentro de sus ofertas vigentes; en Steam, en todo el catálogo.
+          </p>
+        ) : null}
 
         {bestSaving && bestSaving.savings > 0 && !loading ? (
           <p className="mt-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
