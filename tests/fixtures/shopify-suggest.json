@@ -1,0 +1,74 @@
+{
+ "gef": [
+  {
+   "id": 7949495664819,
+   "title": "Camiseta slim rib algodón blanca hombre",
+   "handle": "5004-000900",
+   "vendor": "Gef",
+   "type": "Hombre",
+   "available": true,
+   "price": "55990.00",
+   "compare_at_price_max": "55990.00",
+   "image": "https://cdn.shopify.com/s/files/1/0657/2421/9571/files/LOMBARDO_900-FRENTE.jpg?v=1788813795"
+  },
+  {
+   "id": 8199909212339,
+   "title": "Camisa manga larga oversize habana mujer",
+   "handle": "749117-015001",
+   "vendor": "Gef",
+   "type": "Mujer",
+   "available": true,
+   "price": "49990.00",
+   "compare_at_price_max": "179990.00",
+   "image": "https://cdn.shopify.com/s/files/1/0657/2421/9571/files/lotam-habano-15001-749117_015001-3.jpg?v=1749742373"
+  }
+ ],
+ "babyfresh": [
+  {
+   "id": 14736470278516,
+   "title": "Camiseta algodón x3unds surtida bebé unisex",
+   "handle": "724492-004000",
+   "vendor": "Baby Fresh",
+   "type": "Bebé Unisex",
+   "available": true,
+   "price": "49990.00",
+   "compare_at_price_max": "79990.00",
+   "image": "https://cdn.shopify.com/s/files/1/0865/7128/6822/files/20251003_1246_Ropa-de-Bebe-Neutra_remix_01k6njr6fefxsse7mxg2ya1ecb_0d2adc28-ce67-491e-8563-331caa4f1665.jpg?v=1759515872"
+  },
+  {
+   "id": 14720095846772,
+   "title": "Camiseta regular algodón estampado brillante niña",
+   "handle": "745042-006552",
+   "vendor": "Baby Fresh",
+   "type": "Niña Pequeña",
+   "available": true,
+   "price": "24990.00",
+   "compare_at_price_max": "49990.00",
+   "image": "https://cdn.shopify.com/s/files/1/0865/7128/6822/files/fedra-verde-6552-745042_006552-2.jpg?v=1752183510"
+  }
+ ],
+ "maccenter": [
+  {
+   "id": 8518459162774,
+   "title": "MacBook Pro de 14 pulgadas: Chip M5 de Apple con CPU de 10 núcleos y GPU de 10 núcleos, 1 TB SSD - Negro espacial",
+   "handle": "macbook-pro-de-14-pulgadas-m5-mde14e-a",
+   "vendor": "Apple",
+   "type": "Mac",
+   "available": true,
+   "price": "10349000.00",
+   "compare_at_price_max": "10349000.00",
+   "image": "https://cdn.shopify.com/s/files/1/0604/8373/1606/files/IMG-18277636_m_jpeg_1_81c303d3-8690-4410-bcb9-0bc178ea57d5.jpg?v=1760537366"
+  },
+  {
+   "id": 8621792460950,
+   "title": "MacBook Neo de 13 pulgadas: Chip A18 Pro de Apple con CPU de 6 núcleos y GPU de 5 núcleos, Magic Keyboard, 256 GB SSD - Índigo",
+   "handle": "13-inch-macbook-neo-mhff4e-a",
+   "vendor": "Apple",
+   "type": "Mac",
+   "available": true,
+   "price": "2599000.00",
+   "compare_at_price_max": "2599000.00",
+   "image": "https://cdn.shopify.com/s/files/1/0604/8373/1606/files/IMG-19300545_m_jpeg_1.jpg?v=1772637818"
+  }
+ ]
+}

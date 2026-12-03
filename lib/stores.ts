@@ -1,7 +1,7 @@
 import type { Gender } from "./gender";
 import type { Category } from "./types";
 
-export type StoreKind = "vtex" | "falabella" | "steam" | "playstation" | "epic";
+export type StoreKind = "vtex" | "shopify" | "falabella" | "homecenter" | "steam" | "playstation" | "epic" | "gog";
 
 export interface StoreConfig {
   id: string;
@@ -18,7 +18,7 @@ export interface StoreConfig {
   /**
    * En Colombia el Estatuto del Consumidor obliga a mostrar el precio final con
    * impuestos incluidos, así que las tiendas locales publican el total.
-   * PlayStation Store cobra en dólares sin IVA: el banco retiene el 19 % al pagar, así que va en `false`.
+   * PlayStation Store y GOG cobran en dólares sin IVA: el banco retiene el 19 % al pagar, así que van en `false`.
    */
   pricesIncludeTax: boolean;
   /** Marca de un solo público (p. ej. Naf Naf → mujer): se usa si la prenda no dice para quién es. */
@@ -29,6 +29,10 @@ export const STORES: StoreConfig[] = [
   // Tecnología
   { kind: "vtex", id: "olimpica", name: "Olímpica", host: "www.olimpica.com", categories: ["tecnologia"], color: "#E30613", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "panamericana", name: "Panamericana", host: "www.panamericana.com.co", categories: ["tecnologia"], color: "#0057B8", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "sony", name: "Sony Store", host: "store.sony.com.co", categories: ["tecnologia"], color: "#000000", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "maccenter", name: "Mac Center", host: "mac-center.com", categories: ["tecnologia"], color: "#3A3A3C", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "ishop", name: "iShop", host: "co.tiendasishop.com", categories: ["tecnologia"], color: "#0071E3", currency: "COP", pricesIncludeTax: true },
+  { kind: "homecenter", id: "homecenter", name: "Homecenter", host: "www.homecenter.com.co", categories: ["tecnologia"], color: "#E4002B", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "jumbo", name: "Jumbo", host: "www.jumbocolombia.com", categories: ["tecnologia", "ropa"], color: "#00A651", currency: "COP", pricesIncludeTax: true },
   // Tecnología y ropa (marketplace)
   { kind: "falabella", id: "falabella", name: "Falabella", host: "www.falabella.com.co", categories: ["tecnologia", "ropa"], color: "#4A7A00", currency: "COP", pricesIncludeTax: true },
@@ -47,9 +51,14 @@ export const STORES: StoreConfig[] = [
   { kind: "vtex", id: "lilipink", name: "Lili Pink", host: "www.lilipink.com", categories: ["ropa"], defaultGender: "mujer", color: "#E0457B", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "bosi", name: "Bosi", host: "www.bosi.com.co", categories: ["ropa"], color: "#8B5E34", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "mariohernandez", name: "Mario Hernández", host: "www.mariohernandez.com.co", categories: ["ropa"], color: "#5A3825", currency: "COP", pricesIncludeTax: true },
+  // Ropa en Shopify (Grupo Crystal)
+  { kind: "shopify", id: "gef", name: "Gef", host: "www.gef.co", categories: ["ropa"], color: "#1D3557", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "puntoblanco", name: "Punto Blanco", host: "www.puntoblanco.co", categories: ["ropa"], color: "#2B2D42", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "babyfresh", name: "Baby Fresh", host: "www.babyfresh.co", categories: ["ropa"], defaultGender: "ninos", color: "#4CB5AE", currency: "COP", pricesIncludeTax: true },
   // Juegos digitales
   { kind: "steam", id: "steam", name: "Steam", host: "store.steampowered.com", categories: ["juegos"], color: "#1B2838", currency: "COP", pricesIncludeTax: true },
   { kind: "playstation", id: "playstation", name: "PlayStation", host: "store.playstation.com", categories: ["juegos"], color: "#0070D1", currency: "USD", pricesIncludeTax: false },
+  { kind: "gog", id: "gog", name: "GOG", host: "www.gog.com", categories: ["juegos"], color: "#7B2FBE", currency: "USD", pricesIncludeTax: false },
   { kind: "epic", id: "epic", name: "Epic Games", host: "store.epicgames.com", categories: ["juegos"], color: "#2A2A2A", currency: "COP", pricesIncludeTax: true },
 ];
 

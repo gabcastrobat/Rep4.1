@@ -1,0 +1,52 @@
+[
+ {
+  "id": "1207658787",
+  "slug": "heroes_of_might_and_magic_3_complete_edition",
+  "title": "Heroes of Might and Magic® 3: Complete",
+  "coverHorizontal": "https://images.gog-statics.com/a18a7017bdca7bdd14fb003a46522e320051d3e9c1fb939559a4517d90f86170.png",
+  "operatingSystems": [
+   "windows"
+  ],
+  "price": {
+   "final": "$2.05",
+   "base": "$4.09",
+   "discount": "-50%",
+   "finalMoney": {
+    "amount": "2.05",
+    "currency": "USD",
+    "discount": "2.04"
+   },
+   "baseMoney": {
+    "amount": "4.09",
+    "currency": "USD"
+   }
+  },
+  "storeLink": "https://www.gog.com/en/game/heroes_of_might_and_magic_3_complete_edition",
+  "productType": "game"
+ },
+ {
+  "id": "1963606710",
+  "slug": "lara_croft_and_the_guardian_of_light",
+  "title": "Lara Croft and the Guardian of Light",
+  "coverHorizontal": "https://images.gog-statics.com/78fb6f060774fb6c7c3d28407f94ff6739c3f9a17244e77a42690bc9d179b411.png",
+  "operatingSystems": [
+   "windows"
+  ],
+  "price": {
+   "final": "$1.89",
+   "base": "$12.79",
+   "discount": "-85%",
+   "finalMoney": {
+    "amount": "1.89",
+    "currency": "USD",
+    "discount": "10.90"
+   },
+   "baseMoney": {
+    "amount": "12.79",
+    "currency": "USD"
+   }
+  },
+  "storeLink": "https://www.gog.com/en/game/lara_croft_and_the_guardian_of_light",
+  "productType": "game"
+ }
+]

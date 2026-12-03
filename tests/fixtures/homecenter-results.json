@@ -1,0 +1,126 @@
+[
+ {
+  "productId": "796369",
+  "skuId": "796369",
+  "displayName": "Portátil Lenovo Ideapad Slim 5 Intel Core I5 16GB 512GB",
+  "brand": "Lenovo",
+  "merchantCategoryId": "0211010102",
+  "prices": [
+   {
+    "label": "",
+    "type": "INTERNET",
+    "symbol": "$",
+    "price": "3.739.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 3739900
+   },
+   {
+    "label": "Normal",
+    "type": "NORMAL",
+    "symbol": "$",
+    "price": "6.799.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 6799900
+   }
+  ],
+  "mediaUrls": [
+   "https://media.falabella.com/sodimacCO/796369/public"
+  ]
+ },
+ {
+  "productId": "3074703",
+  "skuId": "3074703",
+  "displayName": "Portátil Dell PV15250 Ci5-1334u 8GB 512GB 15.6 Pulgadas FHD Win 11 Pro",
+  "brand": "Dell",
+  "merchantCategoryId": "0211010102",
+  "prices": [
+   {
+    "label": "",
+    "type": "INTERNET",
+    "symbol": "$",
+    "price": "1.914.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 1914900
+   },
+   {
+    "label": "Normal",
+    "type": "NORMAL",
+    "symbol": "$",
+    "price": "2.399.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 2399900
+   }
+  ],
+  "mediaUrls": [
+   "https://media.falabella.com/sodimacCO/3074703/public"
+  ]
+ },
+ {
+  "productId": "3068915",
+  "skuId": "3068915",
+  "displayName": "Portatil Dell Pro 14 Core I5 8GB 512GB 14 Pulgadas Windows 11 Pro",
+  "brand": "Dell",
+  "merchantCategoryId": "0211010102",
+  "prices": [
+   {
+    "label": "",
+    "type": "NORMAL",
+    "symbol": "$",
+    "price": "3.672.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 3672900
+   }
+  ],
+  "mediaUrls": [
+   "https://media.falabella.com/sodimacCO/3068915/public"
+  ]
+ },
+ {
+  "productId": "742388",
+  "skuId": "742388",
+  "displayName": "Televisor Samsung 55\" 4k Uhd Led Smart Tv 55du7000",
+  "brand": "Samsung",
+  "merchantCategoryId": "0316050103",
+  "prices": [
+   {
+    "label": "",
+    "type": "INTERNET",
+    "symbol": "$",
+    "price": "1.589.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 1589900
+   },
+   {
+    "label": "Normal",
+    "type": "NORMAL",
+    "symbol": "$",
+    "price": "3.179.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 3179900
+   }
+  ],
+  "mediaUrls": [
+   "https://media.falabella.com/sodimacCO/742388/public"
+  ]
+ },
+ {
+  "productId": "514469",
+  "skuId": "514469",
+  "displayName": "Consola Ensamblable Industrial 120x75x35cm",
+  "brand": "Alik",
+  "merchantCategoryId": "0417020702",
+  "prices": [
+   {
+    "label": "",
+    "type": "NORMAL",
+    "symbol": "$",
+    "price": "688.900",
+    "unit": "Und",
+    "priceWithoutFormatting": 688900
+   }
+  ],
+  "mediaUrls": [
+   "https://media.falabella.com/sodimacCO/514469/public"
+  ]
+ }
+]

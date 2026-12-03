@@ -1,0 +1,66 @@
+[
+ {
+  "id": 8572242755763,
+  "title": "Camiseta slim vinotinto",
+  "handle": "753784-017047",
+  "vendor": "Gef",
+  "product_type": "Mujer",
+  "images": [
+   {
+    "src": "https://cdn.shopify.com/s/files/1/0657/2421/9571/files/753784-017047-1.jpg?v=1796245799"
+   }
+  ],
+  "variants": [
+   {
+    "id": 45742632763571,
+    "price": "24990.00",
+    "compare_at_price": "39990.00",
+    "available": true
+   },
+   {
+    "id": 45742632796339,
+    "price": "24990.00",
+    "compare_at_price": "39990.00",
+    "available": true
+   },
+   {
+    "id": 45742632829107,
+    "price": "24990.00",
+    "compare_at_price": "39990.00",
+    "available": true
+   }
+  ]
+ },
+ {
+  "id": 8462875689139,
+  "title": "Pantalón regular tiro medio vinotinto estampado mujer",
+  "handle": "752642-040407",
+  "vendor": "Gef",
+  "product_type": "Mujer",
+  "images": [
+   {
+    "src": "https://cdn.shopify.com/s/files/1/0657/2421/9571/files/752642-040407-4.jpg?v=1789570782"
+   }
+  ],
+  "variants": [
+   {
+    "id": 45384771698867,
+    "price": "119990.00",
+    "compare_at_price": "119990.00",
+    "available": false
+   },
+   {
+    "id": 45384771731635,
+    "price": "119990.00",
+    "compare_at_price": "119990.00",
+    "available": true
+   },
+   {
+    "id": 45384771764403,
+    "price": "119990.00",
+    "compare_at_price": "119990.00",
+    "available": false
+   }
+  ]
+ }
+]
