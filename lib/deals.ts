@@ -2,7 +2,10 @@ import { unstable_cache } from "next/cache";
 import { getUsdCop } from "./fx";
 import { epicElementToDeal, fetchEpicPromotions } from "./epic";
 import { falabellaResultToDeal, fetchFalabella } from "./falabella";
+import { fetchGog, gogProductToDeal } from "./gog";
+import { fetchHomecenter, homecenterResultToDeal } from "./homecenter";
 import { fetchPlayStationDeals, psProductToDeal } from "./playstation";
+import { fetchShopifyCatalog, fetchShopifySearch, fromCatalog, fromSuggest, shopifyItemToDeal } from "./shopify";
 import { fetchSteam, steamRowToDeal } from "./steam";
 import { storeById, storesFor, type StoreConfig } from "./stores";
 import type { Category, Deal, SearchResult, SourceStatus } from "./types";
@@ -140,6 +143,24 @@ async function fetchJob(job: Job, usdCop: number): Promise<Deal[]> {
         .map((p) => normalizeVtexProduct(p, store, usdCop))
         .filter(isDeal);
     }
+    case "shopify": {
+      // Vitrina: el catálogo publicado (250 productos) y se quedan los rebajados.
+      // Búsqueda: el buscador predictivo de la tienda (máximo 10 resultados).
+      const items = daily
+        ? (await fetchShopifyCatalog(store)).map(fromCatalog)
+        : (await fetchShopifySearch(store, query)).map(fromSuggest);
+      const deals = items.map((i) => (i ? shopifyItemToDeal(i, store, usdCop) : null)).filter(isDeal);
+      return daily ? deals.filter((d) => d.discountPct > 0) : deals.filter((d) => matchesText(`${d.title} ${d.brand}`, query));
+    }
+    case "homecenter": {
+      const deals = (await fetchHomecenter(store, query)).map((r) => homecenterResultToDeal(r, store)).filter(isDeal);
+      return daily ? deals : deals.filter((d) => matchesText(`${d.title} ${d.brand}`, query));
+    }
+    case "gog": {
+      const products = await fetchGog(daily ? { discounted: true, count: 80 } : { term: query, count: 30 });
+      const deals = products.map((p) => gogProductToDeal(p, store, usdCop)).filter(isDeal);
+      return daily ? deals.filter((d) => d.discountPct > 0) : deals.filter((d) => matchesText(d.title, query));
+    }
     case "falabella": {
       const deals = (await fetchFalabella(query)).map((r) => falabellaResultToDeal(r, store)).filter(isDeal);
       return daily ? deals : deals.filter((d) => matchesText(`${d.title} ${d.brand}`, query));
@@ -193,7 +214,7 @@ async function searchLive(query: string, category: Category | "todo"): Promise<S
 }
 
 /** Cachea cada búsqueda 15 minutos para no golpear a las tiendas con cada tecla. */
-const searchCached = unstable_cache(searchLive, ["search-v8"], { revalidate: 60 * 15, tags: ["search"] });
+const searchCached = unstable_cache(searchLive, ["search-v9"], { revalidate: 60 * 15, tags: ["search"] });
 
 export function normalizeQuery(q: string): string {
   return q.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
@@ -209,14 +230,17 @@ async function buildDailyDeals(): Promise<SearchResult> {
   for (const category of ["tecnologia", "ropa"] as const) {
     for (const store of storesFor(category)) {
       // Una marca de ropa vende solo ropa: basta una consulta a todo su catálogo ordenado por descuento.
-      // Las tiendas mixtas (Jumbo, Falabella) necesitan las búsquedas destacadas para no traer de todo.
-      const brandStore = store.kind === "vtex" && store.categories.length === 1 && store.categories[0] === "ropa";
+      // Shopify igual: su catálogo es de una sola categoría y se filtra por rebaja.
+      // Las tiendas mixtas (Jumbo, Falabella, Homecenter) necesitan las búsquedas destacadas para no traer de todo.
+      const brandStore =
+        store.kind === "shopify" ||
+        (store.kind === "vtex" && store.categories.length === 1 && store.categories[0] === "ropa");
       const queries = brandStore ? [""] : FEATURED_QUERIES[category];
       for (const query of queries) jobs.push({ store, query, category, mode: "daily" });
     }
   }
   // Epic primero: sus juegos gratis de la semana encabezan la sección.
-  for (const id of ["epic", "steam", "playstation"]) {
+  for (const id of ["epic", "steam", "playstation", "gog"]) {
     jobs.push({ store: storeById(id)!, query: "", category: "juegos", mode: "daily" });
   }
   const { deals, sources } = await runJobs(jobs);
@@ -236,7 +260,7 @@ async function buildDailyDeals(): Promise<SearchResult> {
   };
 }
 
-export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v7"], {
+export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v8"], {
   revalidate: 60 * 60 * 24,
   tags: [DAILY_TAG],
 });

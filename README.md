@@ -4,8 +4,8 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 
 ## Qué hace
 
-- **Búsqueda en vivo** en 21 tiendas a la vez: Olímpica, Panamericana y Jumbo (tecnología); Falabella (tecnología y ropa); Arturo Calle, Tennis, Studio F, Vélez, Offcorss, Pilatos, Chevignon, Americanino, Rifle, Naf Naf, Ela, Lili Pink, Bosi y Mario Hernández (ropa, calzado y accesorios); y Steam, PlayStation Store y Epic Games (juegos).
-- **Vitrina del día**: cada mañana un job de Vercel toma los mayores descuentos de cada marca de ropa (una consulta a todo su catálogo), recorre búsquedas destacadas en las tiendas mixtas (portátil, celular, TV, jean, chaqueta…), las ofertas de Steam, las más vendidas en oferta de PlayStation y los juegos gratis de Epic, y arma el top de descuentos.
+- **Búsqueda en vivo** en 29 tiendas a la vez: Olímpica, Panamericana, Sony Store, Mac Center, iShop y Homecenter (tecnología); Jumbo y Falabella (tecnología y ropa); Arturo Calle, Tennis, Studio F, Vélez, Offcorss, Pilatos, Chevignon, Americanino, Rifle, Naf Naf, Ela, Lili Pink, Bosi, Mario Hernández, Gef, Punto Blanco y Baby Fresh (ropa, calzado y accesorios); y Steam, PlayStation Store, Epic Games y GOG (juegos). Todas venden en Colombia: las físicas con envío nacional y las de juegos con entrega digital.
+- **Vitrina del día**: cada mañana un job de Vercel toma los mayores descuentos de cada marca de ropa (una consulta a todo su catálogo), recorre búsquedas destacadas en las tiendas mixtas (portátil, celular, TV, jean, chaqueta…), toma los rebajados del catálogo de las tiendas Shopify, las ofertas de Steam y GOG, las más vendidas en oferta de PlayStation y los juegos gratis de Epic, y arma el top de descuentos.
 - **Suscripciones** (`/suscripciones`, botón en el encabezado): precios mensuales de streaming, música, juegos y productividad en Colombia con IVA incluido, cuánto sale por persona cada plan familiar, ofertas vigentes (las vencidas se ocultan solas) y botones a la página oficial. Los precios están en `lib/subscriptions.ts` con su fuente y fecha de verificación, porque ningún servicio publica una API de precios: actualízalos ahí. Lank aparece solo como enlace (opera en Chile, México y Perú; no está confirmado en Colombia y no tiene API ni programa de afiliados).
 - **Precio final en COP**: si una tienda publica en otra moneda se convierte con la TRM oficial del día (datos.gov.co).
 - **Desglose de impuestos** por producto, con la regla aplicada.
@@ -20,14 +20,14 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 | Computadores (escritorio o portátil) ≤ **50 UVT** ($2.618.700) | **Excluidos** de IVA (art. 424) |
 | Celulares y tabletas ≤ **22 UVT** ($1.152.228) | **Excluidos** de IVA (art. 424) |
 | Juegos digitales (Steam, Epic) | Precio en COP con IVA **19 %** incluido (servicio digital desde el exterior) |
-| Juegos digitales (PlayStation Store) | Precio en **USD** × TRM del día + IVA **19 %** que retiene el banco |
+| Juegos digitales (PlayStation Store, GOG) | Precio en **USD** × TRM del día + IVA **19 %** que retiene el banco |
 
 - UVT 2026 = **$52.374** (Resolución DIAN 000238 de 2025).
 - En Colombia el precio publicado ya incluye IVA, así que: `base = total ÷ 1,19` e `IVA = total − base`.
 - Si una tienda reporta el impuesto aparte (campo `Tax` de VTEX), se suma al total.
 - Cuando cambie el año gravable, actualiza `UVT_COP` (y si hace falta `IVA_GENERAL`) como variables de entorno, sin tocar código.
 
-> El desglose es informativo; la factura de la tienda manda. En compras en dólares el banco puede usar otra tasa y cobrar comisión. No se pudo confirmar en una fuente oficial si Valve, Sony o Epic figuran en el listado de la DIAN de prestadores del exterior; el 19 % es la tarifa general de IVA para servicios digitales.
+> El desglose es informativo; la factura de la tienda manda. En compras en dólares el banco puede usar otra tasa y cobrar comisión. No se pudo confirmar en una fuente oficial si Valve, Sony, Epic o GOG figuran en el listado de la DIAN de prestadores del exterior; el 19 % es la tarifa general de IVA para servicios digitales.
 
 ## Desplegar en Vercel
 
@@ -58,10 +58,13 @@ components/                DealsExplorer (búsqueda, filtros), DealCard, ThemeTo
 lib/
   stores.ts                Tiendas configuradas
   vtex.ts                  Cliente del catálogo público de VTEX + normalización
+  shopify.ts               Búsqueda predictiva y catálogo público de tiendas Shopify
   falabella.ts             Resultados de la página de búsqueda de Falabella
+  homecenter.ts            Lo mismo para Homecenter (otra forma de datos, solo tecnología)
   steam.ts                 Búsqueda de Steam (precios en COP)
   playstation.ts           Ofertas de PlayStation Store (precios en USD)
   epic.ts                  Juegos gratis y promociones de Epic Games
+  gog.ts                   Catálogo de GOG con precio regional de Colombia (USD)
   games.ts                 Conversión común de juegos a ofertas con IVA
   tax.ts                   Reglas de IVA y cálculo del desglose
   fx.ts                    TRM del día (con respaldo)
@@ -77,6 +80,19 @@ tests/                     Vitest
 
 Si la tienda corre sobre VTEX (muchas en Colombia), basta con agregarla en `lib/stores.ts`. Revisa antes que responda `https://<host>/api/catalog_system/pub/products/search?ft=camisa&_from=0&_to=0`.
 
+### Shopify (Gef, Punto Blanco, Baby Fresh, Mac Center, iShop)
+
+Toda tienda Shopify expone dos endpoints públicos sin llave:
+
+- **Búsqueda**: `/search/suggest.json?q=<término>&resources[type]=product&resources[limit]=10`, el mismo buscador predictivo de la tienda. Trae precio, precio "antes" (`compare_at_price_max`), disponibilidad y tipo de producto. Máximo 10 resultados por tienda.
+- **Vitrina**: `/products.json?limit=250`, el catálogo publicado; se queda con los productos rebajados usando la variante disponible más barata.
+
+En las marcas del Grupo Crystal el tipo de producto dice para quién es ("Mujer", "Hombre", "Niña Pequeña", "Bebé Unisex"), así que el filtro por público sale de ahí. Para sumar otra tienda Shopify basta agregarla en `lib/stores.ts` con `kind: "shopify"`, si responde `https://<host>/search/suggest.json?q=camisa&resources[type]=product`. Cada tienda Shopify debe vender una sola categoría (tecnología o ropa).
+
+### Homecenter
+
+Corre en la plataforma de Falabella pero su `__NEXT_DATA__` cambia de forma (`searchProps.searchData.results`). Como vende sobre todo hogar, solo pasan los códigos de categoría `0211…` (cómputo y gamer) y `0316…` (televisores y video); así no se cuelan muebles llamados "consola" ni bases para portátil de otras secciones. Búsquedas como "celular" redirigen a una página de categoría sin listado y cuentan como cero resultados.
+
 ### Falabella
 
 Se leen los resultados que la página de búsqueda trae embebidos (`__NEXT_DATA__`). Cada producto tiene un código de categoría: `G19…` es tecnología y `G08…` es ropa; lo demás (hogar, belleza…) se descarta. Se muestra el mejor precio abierto a todos; el precio con tarjeta CMR va aparte como etiqueta. Incluye productos de vendedores del marketplace.
@@ -86,6 +102,7 @@ Se leen los resultados que la página de búsqueda trae embebidos (`__NEXT_DATA_
 - **Steam**: búsqueda en todo el catálogo y la página de ofertas, con precios regionales en COP.
 - **PlayStation Store**: no tiene búsqueda pública; se traen las 300 ofertas más vendidas del mes (juegos completos) y se busca dentro de ellas. Los descuentos exclusivos de PS Plus se omiten.
 - **Epic Games**: su catálogo completo está detrás de Cloudflare; se usan los juegos gratis de la semana y las promociones destacadas que expone su endpoint público.
+- **GOG**: búsqueda en todo el catálogo con `catalog.gog.com` y `countryCode=CO`, que da el precio regional de Colombia en dólares (más bajo que en EE. UU.). Se trata igual que PlayStation: USD × TRM + IVA que retiene el banco. El "Gratis" solo se muestra cuando el juego normalmente cuesta.
 
 Tiendas que se probaron y **no** se incluyeron:
 
@@ -93,7 +110,10 @@ Tiendas que se probaron y **no** se incluyeron:
 - **Alkosto / Ktronix**: su búsqueda usa Algolia con una llave incrustada en la web; usarla desde un servidor ajeno no está autorizado, así que se descartó.
 - **Éxito y Koaj**: bloquean peticiones automáticas (Cloudflare).
 - **Esprit, Leonisa y Quest**: corren en VTEX pero bloquean la API pública de catálogo (403).
-- **Gef, Punto Blanco, Baby Fresh, Spring Step, Patprimo y Pronto**: no respondieron en los dominios probados.
+- **Spring Step, Patprimo y Pronto**: no respondieron en los dominios probados. (Gef, Punto Blanco y Baby Fresh sí estaban: se mudaron a `.co` y a Shopify.)
+- **Ostu y Seven Seven**: corren en Salesforce Commerce Cloud, que no tiene catálogo público sin credenciales.
+- **Motorola Colombia**: `motorola.com.co` ya redirige al sitio global de Motorola.
+- **Tiendas Metro**: corre en VTEX, pero no respondió en las pruebas.
 
 ---
 
