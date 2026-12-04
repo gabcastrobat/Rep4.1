@@ -3,8 +3,10 @@ import { SUBSCRIPTIONS } from "./subscriptions";
 
 /**
  * Enlaces de salida: todo clic hacia una tienda o servicio pasa por `/api/go`, que lo registra y redirige.
- * Es el único punto donde se arma la URL final, así que el día que haya un programa de afiliados
- * el código se agrega en `withAffiliate` y queda aplicado en todas las tarjetas.
+ * Es el único punto donde se arma la URL final: los programas de afiliados (`lib/affiliates.ts`) se
+ * aplican ahí y quedan activos en todas las tarjetas.
+ *
+ * Este módulo también se usa en el navegador: no lee variables de entorno.
  */
 
 /** Desde qué parte de la interfaz salió el clic. */
@@ -53,22 +55,23 @@ export function parseOutbound(raw: string | null | undefined): { url: URL; desti
 }
 
 /**
- * Agrega el código de afiliado de la tienda, si lo hay. Hoy pilas. no está afiliado a ninguna,
- * así que devuelve la URL tal cual. Cuando se active uno, se agrega aquí, p. ej.:
- *   if (destination.id === "mercadolibre") url.searchParams.set("ref", process.env.ML_AFFILIATE_ID!);
- * y se actualiza el aviso "no está afiliado" en `app/page.tsx` y `app/suscripciones/page.tsx`.
- */
-export function withAffiliate(url: URL, _destination: Destination): URL {
-  return new URL(url);
-}
-
-/**
  * `href` para un enlace de salida. Si la URL no es de un destino conocido, se enlaza directo
  * en vez de pasar por `/api/go` (que la rechazaría): mejor un clic sin contar que un enlace roto.
  */
 export function outboundHref(url: string, from: ClickOrigin): string {
   if (!parseOutbound(url)) return url;
   return `/api/go?${new URLSearchParams({ u: url, from })}`;
+}
+
+/** Si el enlace va a una tienda o servicio con programa de afiliados activo. */
+export function isAffiliateUrl(url: string, affiliateIds: readonly string[]): boolean {
+  const id = parseOutbound(url)?.destination.id;
+  return id !== undefined && affiliateIds.includes(id);
+}
+
+/** `rel` de un enlace de salida: los de afiliado se marcan `sponsored`, como piden los buscadores. */
+export function outboundRel(url: string, affiliateIds: readonly string[]): string {
+  return isAffiliateUrl(url, affiliateIds) ? "noopener noreferrer nofollow sponsored" : "noopener noreferrer nofollow";
 }
 
 export function parseOrigin(raw: string | null | undefined): ClickOrigin | null {

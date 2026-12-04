@@ -1,12 +1,14 @@
 import type { Deal } from "@/lib/types";
 import { formatCop } from "@/lib/format";
-import { outboundHref } from "@/lib/outbound";
+import { isAffiliateUrl, outboundHref, outboundRel } from "@/lib/outbound";
+import { AffiliateNote, useAffiliateIds } from "./AffiliateContext";
 
 export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string }) {
   const { price } = deal;
   const hasDiscount = deal.discountPct > 0 && deal.referencePrice;
   const isGame = deal.category === "juegos";
   const isFree = price.total === 0;
+  const affiliateIds = useAffiliateIds();
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-[0_12px_40px_-20px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
@@ -116,7 +118,7 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
         <a
           href={outboundHref(deal.url, "tarjeta")}
           target="_blank"
-          rel="noopener noreferrer nofollow"
+          rel={outboundRel(deal.url, affiliateIds)}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
         >
           <span className="sm:hidden">Ver oferta</span>
@@ -125,6 +127,7 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
             <path d="M7 17 17 7M8 7h9v9" />
           </svg>
         </a>
+        {isAffiliateUrl(deal.url, affiliateIds) ? <AffiliateNote className="-mt-1.5 text-center" /> : null}
       </div>
     </article>
   );

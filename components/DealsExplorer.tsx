@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DealCard, DealCardSkeleton } from "./DealCard";
 import { matchesGender, type Gender } from "@/lib/gender";
-import { outboundHref } from "@/lib/outbound";
+import { outboundHref, outboundRel } from "@/lib/outbound";
+import { useAffiliateIds } from "./AffiliateContext";
 import { STORES } from "@/lib/stores";
 import { formatDateTime, timeAgo } from "@/lib/format";
 import type { Category, Deal, SearchResult } from "@/lib/types";
@@ -61,6 +62,7 @@ function sortDeals(deals: Deal[], sort: Sort): Deal[] {
 }
 
 export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyError }: { daily: SearchResult | null; dailyError?: string }) {
+  const affiliateIds = useAffiliateIds();
   const [daily, setDaily] = useState<SearchResult | null>(initialDaily);
   const [dailyError, setDailyError] = useState<string | undefined>(initialDailyError);
   const [category, setCategory] = useState<Cat>("todo");
@@ -405,7 +407,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
         {bestSaving && bestSaving.savings > 0 && !loading ? (
           <p className="mt-6 rounded-2xl border border-line bg-surface px-4 py-3 text-sm">
             <span className="font-semibold">Pilas con esta:</span> el mayor ahorro en pantalla es{" "}
-            <a href={outboundHref(bestSaving.url, "destacado")} target="_blank" rel="noopener noreferrer nofollow" className="font-semibold underline decoration-lime decoration-2 underline-offset-4">
+            <a href={outboundHref(bestSaving.url, "destacado")} target="_blank" rel={outboundRel(bestSaving.url, affiliateIds)} className="font-semibold underline decoration-lime decoration-2 underline-offset-4">
               {bestSaving.title}
             </a>{" "}
             en {bestSaving.storeName}.

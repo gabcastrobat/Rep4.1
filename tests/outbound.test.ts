@@ -12,7 +12,7 @@ import { epicElementToDeal, type EpicElement } from "@/lib/epic";
 import { falabellaResultToDeal, type FalabellaResult } from "@/lib/falabella";
 import { gogProductToDeal, type GogProduct } from "@/lib/gog";
 import { homecenterResultToDeal, type HomecenterResult } from "@/lib/homecenter";
-import { outboundHref, parseOrigin, parseOutbound, withAffiliate } from "@/lib/outbound";
+import { isAffiliateUrl, outboundHref, outboundRel, parseOrigin, parseOutbound } from "@/lib/outbound";
 import { psProductToDeal, type PsProduct } from "@/lib/playstation";
 import { fromSuggest, shopifyItemToDeal, type ShopifySuggestProduct } from "@/lib/shopify";
 import { parseSteamResults, steamRowToDeal } from "@/lib/steam";
@@ -85,17 +85,24 @@ describe("outboundHref", () => {
   });
 });
 
-describe("parseOrigin y withAffiliate", () => {
+describe("parseOrigin", () => {
   it("solo acepta orígenes conocidos", () => {
     expect(parseOrigin("plan")).toBe("plan");
     expect(parseOrigin("<script>")).toBeNull();
     expect(parseOrigin(null)).toBeNull();
   });
+});
 
-  it("sin afiliados activos deja la URL igual y no modifica la original", () => {
-    const original = new URL("https://store.steampowered.com/app/1/");
-    const out = withAffiliate(original, { id: "steam", kind: "tienda" });
-    expect(out.toString()).toBe(original.toString());
-    expect(out).not.toBe(original);
+describe("outboundRel e isAffiliateUrl", () => {
+  const url = "https://www.gef.co/products/camiseta";
+
+  it("marca sponsored solo los enlaces de tiendas con programa activo", () => {
+    expect(outboundRel(url, ["gef"])).toBe("noopener noreferrer nofollow sponsored");
+    expect(outboundRel(url, ["steam"])).toBe("noopener noreferrer nofollow");
+    expect(outboundRel(url, [])).toBe("noopener noreferrer nofollow");
+  });
+
+  it("un destino desconocido nunca es de afiliado", () => {
+    expect(isAffiliateUrl("https://otra-tienda.example/p/1", ["gef"])).toBe(false);
   });
 });

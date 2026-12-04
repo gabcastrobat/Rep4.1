@@ -4,6 +4,8 @@ import type { ClickOrigin, Destination } from "./outbound";
 export interface ClickEvent {
   destination: Destination;
   from: ClickOrigin | null;
+  /** Si el enlace salió con código de afiliado. */
+  affiliate: boolean;
 }
 
 /**
@@ -13,9 +15,11 @@ export interface ClickEvent {
  *   en Hobby la llamada no hace nada visible, por eso existe también la línea de log.
  * Nunca lanza: un fallo de analítica no puede dejar al usuario sin llegar a la tienda.
  */
-export async function recordClick({ destination, from }: ClickEvent, headers: Headers): Promise<void> {
+export async function recordClick({ destination, from, affiliate }: ClickEvent, headers: Headers): Promise<void> {
   const origen = from ?? "desconocido";
-  console.log(JSON.stringify({ evento: "clic_salida", destino: destination.id, tipo: destination.kind, origen }));
+  console.log(
+    JSON.stringify({ evento: "clic_salida", destino: destination.id, tipo: destination.kind, origen, afiliado: affiliate }),
+  );
   try {
     // Pro permite 2 propiedades por evento: destino y origen. El tipo se deduce del destino.
     await track("clic_salida", { destino: destination.id, origen }, { headers });

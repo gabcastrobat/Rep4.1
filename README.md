@@ -46,10 +46,36 @@ Todo botón que lleva a una tienda o a un servicio de suscripción apunta a `/ap
 - **Solo redirige a destinos conocidos**: el host tiene que ser de una tienda de `lib/stores.ts` o de un servicio de `lib/subscriptions.ts`, con `https`. Cualquier otro enlace responde 400, así nadie puede usar el dominio de pilas. para mandar gente a otro sitio. Si una URL no pasa la lista, el botón enlaza directo a la tienda en vez de romperse.
 - **Origen del clic** (`from`): `tarjeta`, `destacado` (el "Pilas con esta"), `oferta-sub`, `plan` o `lank`.
 - **Dónde se ven los clics**:
-  - En **Vercel → Logs**, en cualquier plan: busca `clic_salida`. Cada clic deja una línea como `{"evento":"clic_salida","destino":"gef","tipo":"tienda","origen":"tarjeta"}`.
+  - En **Vercel → Logs**, en cualquier plan: busca `clic_salida`. Cada clic deja una línea como `{"evento":"clic_salida","destino":"gef","tipo":"tienda","origen":"tarjeta","afiliado":false}`.
   - En **Analytics → Events**, como evento `clic_salida` con `destino` y `origen`. Vercel solo guarda eventos personalizados en los planes Pro y Enterprise; en Hobby solo quedan los logs.
 - Los bots (vistas previas de WhatsApp, buscadores) siguen el enlace pero no se cuentan.
-- **Afiliados**: el código de afiliado se agrega en `withAffiliate` (`lib/outbound.ts`), un solo lugar para todas las tiendas. Cuando se active uno, actualiza también el aviso "no está afiliado" de `app/page.tsx` y `app/suscripciones/page.tsx`.
+
+## Afiliados
+
+Los programas de afiliados se activan con la variable de entorno `AFFILIATES` en Vercel (**Settings → Environment Variables**, y luego un redeploy). No hay que tocar código. Es un JSON cuya clave es el id de la tienda (`lib/stores.ts`), del servicio (`lib/subscriptions.ts`) o `lank`. Cada programa entrega su enlace de una de dos formas, y se copia tal cual del panel del programa:
+
+```json
+{
+  "gef":       { "params":   { "ref": "TU-CODIGO" } },
+  "falabella": { "template": "https://red-de-afiliados.example/click?id=123&destino={url}" }
+}
+```
+
+- `params`: parámetros que se agregan a la URL del producto (lo usual en programas propios de una tienda).
+- `template`: enlace de una red de afiliados que envuelve la URL del producto. `{url}` se reemplaza por la URL codificada. Tiene que ser `https`.
+
+En Vercel se pega en una sola línea: `{"gef":{"params":{"ref":"TU-CODIGO"}}}`.
+
+Qué pasa cuando hay programas activos:
+
+- `/api/go` arma el enlace de afiliado (`withAffiliate` en `lib/affiliates.ts`) y el log del clic dice `"afiliado":true`.
+- Esos botones llevan `rel="sponsored"` y la etiqueta "Enlace de afiliado".
+- El aviso del pie de cada página cambia solo: deja de decir "no está afiliado" y nombra los programas activos de esa página. Las tiendas aparecen en la portada; los servicios y Lank, en suscripciones.
+- El orden y la selección de ofertas no cambian: el ranking (`lib/deals.ts`) no sabe qué tiendas tienen afiliado.
+
+Si el JSON no es válido, o una entrada trae un id que no existe o un `template` sin `{url}`, esa entrada se ignora y queda un error en los logs. Si todo el JSON es inválido, no se activa ningún afiliado: el clic llega a la tienda sin comisión, pero nunca a un enlace roto.
+
+Mercado Libre no está integrado: su API de búsqueda sigue respondiendo 403 (diciembre de 2026) y su programa genera los enlaces producto por producto desde su panel, sin un formato público que se pueda armar desde código.
 
 ## Desarrollo local
 
@@ -84,7 +110,8 @@ lib/
   tax.ts                   Reglas de IVA y cálculo del desglose
   fx.ts                    TRM del día (con respaldo)
   deals.ts                 Orquestación, caché, ranking y vitrina diaria
-  outbound.ts              Lista de destinos permitidos, enlaces /api/go y punto único para afiliados
+  outbound.ts              Lista de destinos permitidos y enlaces /api/go (también corre en el navegador)
+  affiliates.ts            Programas de afiliados desde AFFILIATES y aviso de cada página (solo servidor)
   clicks.ts                Registro de clics (log + evento de Vercel Analytics)
 tests/                     Vitest
 ```
