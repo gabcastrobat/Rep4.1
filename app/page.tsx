@@ -3,6 +3,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { getDailyDeals } from "@/lib/deals";
 import { formatCop } from "@/lib/format";
 import { getUsdCop } from "@/lib/fx";
+import { affiliateDisclosure } from "@/lib/affiliates";
 import { STORES } from "@/lib/stores";
 import { TAX_RULES, computerCap, mobileCap } from "@/lib/tax";
 import type { SearchResult } from "@/lib/types";
@@ -81,8 +82,8 @@ export default async function Home() {
           </ul>
           <p className="text-xs text-muted md:col-span-2">
             El desglose es una estimación informativa; la factura de la tienda manda. Los precios pueden cambiar y no
-            incluyen envío. En compras en dólares tu banco puede usar otra tasa de cambio y cobrar comisión. Pilas no
-            está afiliado a ninguna de las tiendas.
+            incluyen envío. En compras en dólares tu banco puede usar otra tasa de cambio y cobrar comisión.{" "}
+            {affiliateDisclosure("tiendas")}
           </p>
         </section>
       </main>

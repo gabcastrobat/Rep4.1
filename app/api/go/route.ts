@@ -1,6 +1,7 @@
 import { after, userAgent, type NextRequest } from "next/server";
 import { recordClick } from "@/lib/clicks";
-import { parseOrigin, parseOutbound, withAffiliate } from "@/lib/outbound";
+import { withAffiliate } from "@/lib/affiliates";
+import { parseOrigin, parseOutbound } from "@/lib/outbound";
 
 /**
  * GET /api/go?u=<url de la tienda>&from=<tarjeta|destacado|…>
@@ -17,17 +18,17 @@ export async function GET(request: NextRequest) {
   }
 
   const from = parseOrigin(params.get("from"));
+  const { url, affiliate } = withAffiliate(target.url, target.destination);
   // Los bots (vistas previas de WhatsApp, buscadores) siguen enlaces sin ser clics de nadie.
   if (!userAgent(request).isBot) {
     const headers = new Headers(request.headers);
-    after(() => recordClick({ destination: target.destination, from }, headers));
+    after(() => recordClick({ destination: target.destination, from, affiliate }, headers));
   }
 
-  const destination = withAffiliate(target.url, target.destination);
   return new Response(null, {
     status: 302,
     headers: {
-      Location: destination.toString(),
+      Location: url.toString(),
       // Cada clic tiene que llegar al servidor para contarse.
       "Cache-Control": "no-store",
       "X-Robots-Tag": "noindex, nofollow",

@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { formatCop } from "@/lib/format";
-import { outboundHref } from "@/lib/outbound";
+import { isAffiliateUrl, outboundHref, outboundRel } from "@/lib/outbound";
+import { AffiliateNote, useAffiliateIds } from "./AffiliateContext";
 import {
   SUB_CATEGORIES,
   activeOffers,
@@ -29,6 +30,7 @@ function cheapestPrice(s: SubService): number {
 }
 
 export function SubscriptionsExplorer({ today, services: all }: { today: string; services: SubService[] }) {
+  const affiliateIds = useAffiliateIds();
   const [cat, setCat] = useState<SubCategory | "todas">("todas");
   const [sort, setSort] = useState<Sort>("persona");
   const [onlyOffers, setOnlyOffers] = useState(false);
@@ -70,7 +72,7 @@ export function SubscriptionsExplorer({ today, services: all }: { today: string;
                 key={`${service.id}-${plan.name}`}
                 href={outboundHref(service.url, "oferta-sub")}
                 target="_blank"
-                rel="noopener noreferrer nofollow"
+                rel={outboundRel(service.url, affiliateIds)}
                 className="group relative flex w-64 shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-4 transition hover:border-ink/30"
               >
                 <span className="absolute inset-x-0 top-0 h-1" style={{ background: service.color }} aria-hidden />
@@ -90,6 +92,7 @@ export function SubscriptionsExplorer({ today, services: all }: { today: string;
                   <p className="mt-1 text-xs text-muted">
                     {offer.until ? `Hasta el ${shortDay(offer.until)}` : "Sin fecha de fin publicada"} · Ver en {service.name} ↗
                   </p>
+                  {isAffiliateUrl(service.url, affiliateIds) ? <AffiliateNote className="mt-1" /> : null}
                 </div>
               </a>
             ))}
@@ -205,6 +208,9 @@ export function SubscriptionsExplorer({ today, services: all }: { today: string;
 }
 
 function ServiceCard({ service: s, today }: { service: SubService; today: string }) {
+  const affiliateIds = useAffiliateIds();
+  const affiliate = isAffiliateUrl(s.url, affiliateIds);
+  const lankAffiliate = s.lankUrl ? isAffiliateUrl(s.lankUrl, affiliateIds) : false;
   return (
     <article className="relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface">
       <div className="flex items-center justify-between gap-3 px-4 py-3 text-white" style={{ background: s.color }}>
@@ -281,7 +287,7 @@ function ServiceCard({ service: s, today }: { service: SubService; today: string
         <a
           href={outboundHref(s.url, "plan")}
           target="_blank"
-          rel="noopener noreferrer nofollow"
+          rel={outboundRel(s.url, affiliateIds)}
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
         >
           Suscribirme ↗
@@ -290,7 +296,7 @@ function ServiceCard({ service: s, today }: { service: SubService; today: string
           <a
             href={outboundHref(s.lankUrl, "lank")}
             target="_blank"
-            rel="noopener noreferrer nofollow"
+            rel={outboundRel(s.lankUrl, affiliateIds)}
             title="Lank permite compartir el costo con otras personas. Opera en Chile, México y Perú; no está confirmado en Colombia."
             className="inline-flex items-center justify-center rounded-xl border border-line px-4 py-2.5 text-sm font-semibold transition hover:border-ink/40"
           >
@@ -305,6 +311,13 @@ function ServiceCard({ service: s, today }: { service: SubService; today: string
           fuente
         </a>
         {s.lankUrl ? " · Lank no está confirmado en Colombia" : ""}
+        {affiliate && lankAffiliate
+          ? " · Los dos enlaces son de afiliado"
+          : affiliate
+            ? " · Enlace de afiliado"
+            : lankAffiliate
+              ? " · El enlace a Lank es de afiliado"
+              : ""}
       </p>
     </article>
   );

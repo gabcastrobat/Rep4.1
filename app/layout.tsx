@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
+import { AffiliateProvider } from "@/components/AffiliateContext";
+import { activeAffiliateIds } from "@/lib/affiliates";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -27,7 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="grain min-h-dvh">
-        {children}
+        <AffiliateProvider ids={activeAffiliateIds()}>{children}</AffiliateProvider>
         <Analytics />
       </body>
     </html>

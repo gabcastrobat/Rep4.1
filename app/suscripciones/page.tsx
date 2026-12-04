@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SubscriptionsExplorer } from "@/components/SubscriptionsExplorer";
+import { affiliateDisclosure } from "@/lib/affiliates";
 import { getUsdCop } from "@/lib/fx";
 import { SUBSCRIPTIONS, todayInBogota, withUsdPrices } from "@/lib/subscriptions";
 
@@ -62,7 +63,9 @@ export default async function SuscripcionesPage() {
               Lank es una plataforma para dividir suscripciones con otras personas. Opera en Chile, México y Perú, y no
               está confirmado que funcione en Colombia. Pilas solo enlaza a su sitio.
             </li>
-            <li>Pilas no vende suscripciones ni está afiliado a estos servicios: “Suscribirme” te lleva a la página oficial.</li>
+            <li>
+              Pilas no vende suscripciones: “Suscribirme” te lleva a la página oficial. {affiliateDisclosure("servicios")}
+            </li>
           </ul>
         </section>
       </main>
