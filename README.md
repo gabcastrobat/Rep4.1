@@ -37,6 +37,20 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 
 Los Schedules solo corren en el deploy de producción. En el plan Hobby la hora exacta puede variar dentro de esa hora.
 
+4. En el proyecto, pestaña **Analytics → Enable**, para que Vercel Web Analytics cuente las visitas (el componente `<Analytics />` ya está en `app/layout.tsx`).
+
+## Clics a las tiendas
+
+Todo botón que lleva a una tienda o a un servicio de suscripción apunta a `/api/go?u=<url>&from=<origen>`. La ruta registra el clic y redirige (302) a la tienda.
+
+- **Solo redirige a destinos conocidos**: el host tiene que ser de una tienda de `lib/stores.ts` o de un servicio de `lib/subscriptions.ts`, con `https`. Cualquier otro enlace responde 400, así nadie puede usar el dominio de pilas. para mandar gente a otro sitio. Si una URL no pasa la lista, el botón enlaza directo a la tienda en vez de romperse.
+- **Origen del clic** (`from`): `tarjeta`, `destacado` (el "Pilas con esta"), `oferta-sub`, `plan` o `lank`.
+- **Dónde se ven los clics**:
+  - En **Vercel → Logs**, en cualquier plan: busca `clic_salida`. Cada clic deja una línea como `{"evento":"clic_salida","destino":"gef","tipo":"tienda","origen":"tarjeta"}`.
+  - En **Analytics → Events**, como evento `clic_salida` con `destino` y `origen`. Vercel solo guarda eventos personalizados en los planes Pro y Enterprise; en Hobby solo quedan los logs.
+- Los bots (vistas previas de WhatsApp, buscadores) siguen el enlace pero no se cuentan.
+- **Afiliados**: el código de afiliado se agrega en `withAffiliate` (`lib/outbound.ts`), un solo lugar para todas las tiendas. Cuando se active uno, actualiza también el aviso "no está afiliado" de `app/page.tsx` y `app/suscripciones/page.tsx`.
+
 ## Desarrollo local
 
 ```bash
@@ -54,6 +68,7 @@ app/
   api/search/route.ts      Búsqueda en vivo   → GET /api/search?q=portatil&cat=tecnologia
   api/deals/route.ts       Vitrina del día    → GET /api/deals
   api/cron/refresh/route.ts  Regenera la vitrina (protegido con CRON_SECRET)
+  api/go/route.ts          Registra el clic y redirige a la tienda → GET /api/go?u=<url>&from=tarjeta
 components/                DealsExplorer (búsqueda, filtros), DealCard, ThemeToggle
 lib/
   stores.ts                Tiendas configuradas
@@ -69,6 +84,8 @@ lib/
   tax.ts                   Reglas de IVA y cálculo del desglose
   fx.ts                    TRM del día (con respaldo)
   deals.ts                 Orquestación, caché, ranking y vitrina diaria
+  outbound.ts              Lista de destinos permitidos, enlaces /api/go y punto único para afiliados
+  clicks.ts                Registro de clics (log + evento de Vercel Analytics)
 tests/                     Vitest
 ```
 
