@@ -31,9 +31,12 @@ const UA = "Mozilla/5.0 (compatible; PilasOfertas/1.0; +https://vercel.app)";
 
 const TECH =
   /(tecnolog|computad|port[aá]til|celular|smartphone|tablet|televis|\btv\b|televisor|audio|aud[ií]fon|consola|videojueg|gamer|gaming|electr[oó]nic|inform[aá]tic|c[aá]mara|smartwatch|reloj(es)? inteligente|monitor|impresora|parlante|wearable|drone|proyector|perif[eé]ric)/i;
-/** Para el nombre se excluye "portátil": también lo son lámparas, sofás inflables y aspiradoras. */
+/**
+ * Para el nombre se excluye "portátil": también lo son lámparas, sofás inflables y aspiradoras.
+ * "TV" solo cuenta al inicio ("TV 50\" Challenger"): "Mueble para TV" no es tecnología.
+ */
 const TECH_NAME =
-  /(computador|laptop|notebook|celular|smartphone|iphone|ipad|tablet|televisor|smart ?tv|aud[ií]fon|consola|playstation|xbox|nintendo|smartwatch|monitor|impresora|parlante|c[aá]mara digital|drone|proyector)/i;
+  /(^tv\b|computador|laptop|notebook|celular|smartphone|iphone|ipad|tablet|televisor|smart ?tv|aud[ií]fon|consola|playstation|xbox|nintendo|smartwatch|monitor|impresora|parlante|c[aá]mara digital|drone|proyector)/i;
 
 const FASHION =
   /(ropa|moda|vestuario|prenda|calzado|zapat|tenis|camis|jean|pantal|vestido|blusa|chaqueta|buzo|falda|pijama|lencer|bermuda|short|sudadera|chaleco|abrigo|polo)/i;
@@ -47,6 +50,7 @@ function segments(path: string | undefined): string[] {
 const NOT_FASHION = /(belleza|perfum|splash|maquillaje|cuidado (facial|corporal)|hogar|decoraci|mascota)/i;
 
 export function classify(p: VtexProduct, store: StoreConfig): Category | null {
+  if (store.wholeCatalog && store.categories.length === 1) return store.categories[0];
   if (store.categories.length === 1 && store.categories[0] === "ropa") {
     return NOT_FASHION.test(p.categories?.[0] ?? "") ? null : "ropa";
   }

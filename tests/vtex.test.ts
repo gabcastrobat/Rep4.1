@@ -39,6 +39,18 @@ describe("classify", () => {
   it("todo lo de una tienda de ropa es ropa", () => {
     expect(classify({ ...base, productName: "Jean recto", categories: ["/Hombre/"] }, tennis)).toBe("ropa");
   });
+  it("una tienda de catálogo completo no depende de sus categorías", () => {
+    const garmin = STORES.find((s) => s.id === "garmin")!;
+    const challenger = STORES.find((s) => s.id === "challenger")!;
+    const reloj = { ...base, productName: "Garmin Forerunner 965", categories: ["/DEPORTES Y EJERCICIO/RELOJES DEPORTIVOS/"] };
+    expect(classify(reloj, garmin)).toBe("tecnologia");
+    // Sin la opción, "Relojes deportivos" no dice tecnología y se descarta.
+    expect(classify(reloj, challenger)).toBeNull();
+    // Challenger vende sobre todo cocina: pasan los televisores, no las estufas.
+    expect(classify({ ...base, productName: 'TV 50" Challenger 4K', categories: ["/Televisores/4K UHD/"] }, challenger)).toBe("tecnologia");
+    expect(classify({ ...base, productName: "Estufa de piso Challenger", categories: ["/Cocina/Estufas/"] }, challenger)).toBeNull();
+    expect(classify({ ...base, productName: "Mueble para TV 55 pulgadas", categories: ["/Hogar/Muebles/"] }, olimpica)).toBeNull();
+  });
 });
 
 it("pide imágenes de 400 px a VTEX", () => {
