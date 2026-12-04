@@ -70,5 +70,91 @@
    "compare_at_price_max": "2599000.00",
    "image": "https://cdn.shopify.com/s/files/1/0604/8373/1606/files/IMG-19300545_m_jpeg_1.jpg?v=1772637818"
   }
+ ],
+ "aguabendita": [
+  {
+   "id": 8572220571826,
+   "title": "Camisa James",
+   "handle": "zuk-camisa-james-17886",
+   "vendor": "Zuk",
+   "type": "Camisas",
+   "tags": [
+    "Camisas",
+    "Diez Veranos",
+    "FinalSale",
+    "Hombre",
+    "SALE",
+    "Summer 2025",
+    "Zuk"
+   ],
+   "available": true,
+   "price": "117000.00",
+   "compare_at_price_max": "390000.00",
+   "image": "https://cdn.shopify.com/s/files/1/0674/0629/9314/files/Zuk-James-Shirt-17886-1.jpg?v=1757538338"
+  },
+  {
+   "id": 8620812206258,
+   "title": "Bottom de Bikini Lola",
+   "handle": "aura-bottom-de-bikini-lola-20026",
+   "vendor": "Aura",
+   "type": "Bottom de Bikini",
+   "tags": [
+    "Aura",
+    "Bikinis",
+    "Bottom de Bikini",
+    "FinalSale",
+    "Mujer",
+    "Resort 2026",
+    "SALE",
+    "Tiro Bajo",
+    "Treasure Hunter",
+    "Verde",
+    "Vestidos de baño"
+   ],
+   "available": true,
+   "price": "64000.00",
+   "compare_at_price_max": "160000.00",
+   "image": "https://cdn.shopify.com/s/files/1/0674/0629/9314/files/Aura-Bottom-de-Bikini-Lola-20026-1.jpg?v=1759963376"
+  }
+ ],
+ "hushpuppies": [
+  {
+   "id": 11004669002039,
+   "title": "Zapato Casual Advance Knit Laceup -Black",
+   "handle": "zapato-casual-advance-knit-laceup-black-hp11001111186-n11",
+   "vendor": "Hush Puppies Colombia Walk Happy",
+   "type": "",
+   "tags": [
+    "Calzado",
+    "Casual",
+    "Hombre",
+    "Zapatos"
+   ],
+   "available": true,
+   "price": "279900.00",
+   "compare_at_price_max": "429900.00",
+   "image": "https://cdn.shopify.com/s/files/1/0987/5367/5575/files/HP11001111186-N11---1.jpg?v=1791491816"
+  }
+ ],
+ "dulzamara": [
+  {
+   "id": 7806890868943,
+   "title": "VESTIDO EBANO",
+   "handle": "vestido-ebano",
+   "vendor": "DULZAMARA",
+   "type": "Vestido",
+   "tags": [
+    "NUEVO",
+    "ROPA DE PLAYA",
+    "Ropa de verano",
+    "Salidas de playa",
+    "Vestido",
+    "VESTIDOS"
+   ],
+   "available": true,
+   "price": "269000.00",
+   "compare_at_price_max": "0.00",
+   "image": "https://cdn.shopify.com/s/files/1/0621/8029/4863/files/DRESS.EBANOREF24455SIZES-M-L1.jpg?v=1771600462"
+  }
  ]
 }

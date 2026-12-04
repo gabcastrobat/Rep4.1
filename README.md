@@ -4,7 +4,7 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 
 ## Qué hace
 
-- **Búsqueda en vivo** en 29 tiendas a la vez: Olímpica, Panamericana, Sony Store, Mac Center, iShop y Homecenter (tecnología); Jumbo y Falabella (tecnología y ropa); Arturo Calle, Tennis, Studio F, Vélez, Offcorss, Pilatos, Chevignon, Americanino, Rifle, Naf Naf, Ela, Lili Pink, Bosi, Mario Hernández, Gef, Punto Blanco y Baby Fresh (ropa, calzado y accesorios); y Steam, PlayStation Store, Epic Games y GOG (juegos). Todas venden en Colombia: las físicas con envío nacional y las de juegos con entrega digital.
+- **Búsqueda en vivo** en 35 tiendas a la vez: Olímpica, Panamericana, Sony Store, Mac Center, iShop y Homecenter (tecnología); Jumbo y Falabella (tecnología y ropa); Arturo Calle, Tennis, Studio F, Vélez, Offcorss, Pilatos, Chevignon, Americanino, Rifle, Naf Naf, Ela, Lili Pink, Bosi, Mario Hernández, Gef, Punto Blanco, Baby Fresh, Agua Bendita, Dulzamara, Mussi, Hush Puppies, Merrell y Columbia (ropa, calzado y accesorios); y Steam, PlayStation Store, Epic Games y GOG (juegos). Todas venden en Colombia: las físicas con envío nacional y las de juegos con entrega digital.
 - **Vitrina del día**: cada mañana un job de Vercel toma los mayores descuentos de cada marca de ropa (una consulta a todo su catálogo), recorre búsquedas destacadas en las tiendas mixtas (portátil, celular, TV, jean, chaqueta…), toma los rebajados del catálogo de las tiendas Shopify, las ofertas de Steam y GOG, las más vendidas en oferta de PlayStation y los juegos gratis de Epic, y arma el top de descuentos.
 - **Suscripciones** (`/suscripciones`, botón en el encabezado): precios mensuales de streaming, música, juegos y productividad en Colombia con IVA incluido, cuánto sale por persona cada plan familiar, ofertas vigentes (las vencidas se ocultan solas) y botones a la página oficial. Los precios están en `lib/subscriptions.ts` con su fuente y fecha de verificación, porque ningún servicio publica una API de precios: actualízalos ahí. Lank aparece solo como enlace (opera en Chile, México y Perú; no está confirmado en Colombia y no tiene API ni programa de afiliados).
 - **Precio final en COP**: si una tienda publica en otra moneda se convierte con la TRM oficial del día (datos.gov.co).
@@ -80,14 +80,22 @@ tests/                     Vitest
 
 Si la tienda corre sobre VTEX (muchas en Colombia), basta con agregarla en `lib/stores.ts`. Revisa antes que responda `https://<host>/api/catalog_system/pub/products/search?ft=camisa&_from=0&_to=0`.
 
-### Shopify (Gef, Punto Blanco, Baby Fresh, Mac Center, iShop)
+### Shopify (Gef, Punto Blanco, Baby Fresh, Agua Bendita, Dulzamara, Mussi, Hush Puppies, Merrell, Columbia, Mac Center, iShop)
 
 Toda tienda Shopify expone dos endpoints públicos sin llave:
 
 - **Búsqueda**: `/search/suggest.json?q=<término>&resources[type]=product&resources[limit]=10`, el mismo buscador predictivo de la tienda. Trae precio, precio "antes" (`compare_at_price_max`), disponibilidad y tipo de producto. Máximo 10 resultados por tienda.
 - **Vitrina**: `/products.json?limit=250`, el catálogo publicado; se queda con los productos rebajados usando la variante disponible más barata.
 
-En las marcas del Grupo Crystal el tipo de producto dice para quién es ("Mujer", "Hombre", "Niña Pequeña", "Bebé Unisex"), así que el filtro por público sale de ahí. Para sumar otra tienda Shopify basta agregarla en `lib/stores.ts` con `kind: "shopify"`, si responde `https://<host>/search/suggest.json?q=camisa&resources[type]=product`. Cada tienda Shopify debe vender una sola categoría (tecnología o ropa).
+Para quién es cada prenda se decide en este orden: el tipo de producto (en Grupo Crystal dice "Mujer", "Niña Pequeña", "Bebé Unisex"), el nombre ("Pantaloneta para Hombre"), las etiquetas (Agua Bendita y Hush Puppies marcan "Hombre"/"Mujer" ahí) y por último el público de la marca (`defaultGender`).
+
+Varias tiendas llenan el campo `vendor` con otra cosa ("columbiaco", "Hush Puppies Colombia Walk Happy" o el nombre de la colección en Agua Bendita); con `brand` en `lib/stores.ts` se fija la marca que se muestra.
+
+**Cómo sumar otra tienda Shopify**
+
+1. Que cobre en pesos: `https://<host>/cart.js` debe decir `"currency":"COP"`. Las tiendas internacionales de Maaji, Monastery y Agua Bendita (`.com`) cobran en dólares y no se incluyen: el precio final en Colombia dependería de envío y aranceles que la app no puede calcular. La de Agua Bendita en `.com.co` sí cobra en pesos.
+2. Que responda `https://<host>/search/suggest.json?q=camisa&resources[type]=product`.
+3. Agregarla en `lib/stores.ts` con `kind: "shopify"`, una sola categoría (tecnología o ropa) y, si hace falta, `brand` y `defaultGender`.
 
 ### Homecenter
 
@@ -111,7 +119,8 @@ Tiendas que se probaron y **no** se incluyeron:
 - **Éxito y Koaj**: bloquean peticiones automáticas (Cloudflare).
 - **Esprit, Leonisa y Quest**: corren en VTEX pero bloquean la API pública de catálogo (403).
 - **Spring Step, Patprimo y Pronto**: no respondieron en los dominios probados. (Gef, Punto Blanco y Baby Fresh sí estaban: se mudaron a `.co` y a Shopify.)
-- **Ostu y Seven Seven**: corren en Salesforce Commerce Cloud, que no tiene catálogo público sin credenciales.
+- **Ostu, Seven Seven y Pat Primo**: corren en Salesforce Commerce Cloud, que no tiene catálogo público sin credenciales.
+- **No respondieron como tienda Shopify** en el dominio probado (diciembre de 2026; puede que usen otra plataforma u otro dominio): Pepa Pombo, Onda de Mar, Bettina Spitz, Mercedes Campuzano, Unser, Croydon, Le Coq Sportif Colombia, Calzatodo, Kenzo Jeans, Carmel, Pacifika, Amphora, Boccherini, Facol, Bata, Brahma, Caterpillar y Rockford Colombia, Tecnoplaza y Tauret.
 - **Motorola Colombia**: `motorola.com.co` ya redirige al sitio global de Motorola.
 - **Tiendas Metro**: corre en VTEX, pero no respondió en las pruebas.
 

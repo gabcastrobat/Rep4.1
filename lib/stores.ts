@@ -21,6 +21,8 @@ export interface StoreConfig {
    * PlayStation Store y GOG cobran en dólares sin IVA: el banco retiene el 19 % al pagar, así que van en `false`.
    */
   pricesIncludeTax: boolean;
+  /** Marca que se muestra en vez del "vendor" de Shopify, cuando la tienda lo llena con otra cosa. */
+  brand?: string;
   /** Marca de un solo público (p. ej. Naf Naf → mujer): se usa si la prenda no dice para quién es. */
   defaultGender?: Gender;
 }
@@ -54,6 +56,13 @@ export const STORES: StoreConfig[] = [
   // Ropa en Shopify (Grupo Crystal)
   { kind: "shopify", id: "gef", name: "Gef", host: "www.gef.co", categories: ["ropa"], color: "#1D3557", currency: "COP", pricesIncludeTax: true },
   { kind: "shopify", id: "puntoblanco", name: "Punto Blanco", host: "www.puntoblanco.co", categories: ["ropa"], color: "#2B2D42", currency: "COP", pricesIncludeTax: true },
+  // Ropa, calzado y accesorios en Shopify: marcas colombianas y tiendas oficiales en Colombia
+  { kind: "shopify", id: "aguabendita", name: "Agua Bendita", host: "www.aguabendita.com.co", brand: "Agua Bendita", categories: ["ropa"], color: "#D9668B", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "dulzamara", name: "Dulzamara", host: "www.dulzamara.com", brand: "Dulzamara", categories: ["ropa"], defaultGender: "mujer", color: "#C98B6B", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "mussi", name: "Mussi", host: "www.mussi.com.co", brand: "Mussi", categories: ["ropa"], defaultGender: "mujer", color: "#8C5A3C", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "hushpuppies", name: "Hush Puppies", host: "www.hushpuppies.com.co", brand: "Hush Puppies", categories: ["ropa"], color: "#9C6B30", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "merrell", name: "Merrell", host: "www.merrell.com.co", brand: "Merrell", categories: ["ropa"], color: "#3D3D3D", currency: "COP", pricesIncludeTax: true },
+  { kind: "shopify", id: "columbia", name: "Columbia", host: "www.columbia.com.co", brand: "Columbia", categories: ["ropa"], color: "#1F5C99", currency: "COP", pricesIncludeTax: true },
   { kind: "shopify", id: "babyfresh", name: "Baby Fresh", host: "www.babyfresh.co", categories: ["ropa"], defaultGender: "ninos", color: "#4CB5AE", currency: "COP", pricesIncludeTax: true },
   // Juegos digitales
   { kind: "steam", id: "steam", name: "Steam", host: "store.steampowered.com", categories: ["juegos"], color: "#1B2838", currency: "COP", pricesIncludeTax: true },

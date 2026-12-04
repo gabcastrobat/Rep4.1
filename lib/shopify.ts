@@ -13,6 +13,7 @@ export interface ShopifySuggestProduct {
   vendor?: string;
   /** Tipo de producto de la tienda: en Gef y Baby Fresh dice para quién es ("Mujer", "Niña Pequeña"). */
   type?: string;
+  tags?: string[];
   available: boolean;
   /** Precio más bajo entre las variantes, en la moneda de la tienda: "69990.00". */
   price: string;
@@ -28,6 +29,7 @@ export interface ShopifyCatalogProduct {
   handle: string;
   vendor?: string;
   product_type?: string;
+  tags?: string[];
   images?: { src: string }[];
   variants?: { id: number; price: string; compare_at_price?: string | null; available?: boolean }[];
 }
@@ -39,6 +41,7 @@ interface ShopifyItem {
   handle: string;
   vendor: string;
   type: string;
+  tags: string[];
   price: number;
   compareAt: number;
   image?: string;
@@ -64,6 +67,7 @@ export function fromSuggest(p: ShopifySuggestProduct): ShopifyItem | null {
     handle: p.handle,
     vendor: p.vendor ?? "",
     type: p.type ?? "",
+    tags: p.tags ?? [],
     price: num(p.price),
     compareAt: num(p.compare_at_price_max),
     image: p.image ?? undefined,
@@ -81,10 +85,25 @@ export function fromCatalog(p: ShopifyCatalogProduct): ShopifyItem | null {
     handle: p.handle,
     vendor: p.vendor ?? "",
     type: p.product_type ?? "",
+    tags: p.tags ?? [],
     price: num(cheapest.price),
     compareAt: num(cheapest.compare_at_price),
     image: p.images?.[0]?.src,
   };
+}
+
+/** Etiquetas que dicen para quién es la prenda ("Hombre", "Mujer", "Niños"). */
+const GENDER_TAG = /\b(mujer(es)?|hombres?|ni[ñn][oa]s?|beb[eé]s?|unisex|kids|dama|caballero)\b/i;
+
+/**
+ * Para quién es: primero el tipo de producto ("Mujer", "Niña Pequeña"), luego el nombre
+ * ("Pantaloneta para Hombre"), luego las etiquetas (Agua Bendita marca "Hombre" en la "Camisa James")
+ * y por último el público de la marca.
+ */
+export function shopifyGender(item: Pick<ShopifyItem, "title" | "type" | "tags">, store: StoreConfig) {
+  const tagHint = item.tags.filter((t) => GENDER_TAG.test(t)).join(" ");
+  const fromTags = tagHint ? detectGender("", [tagHint]) : undefined;
+  return detectGender(item.title, item.type ? [item.type] : [], fromTags ?? store.defaultGender);
 }
 
 /** Convierte un producto de Shopify en Deal. Cada tienda Shopify vende una sola categoría. */
@@ -110,7 +129,8 @@ export function shopifyItemToDeal(item: ShopifyItem, store: StoreConfig, fxToCop
   return {
     id: `${store.id}:${item.id}`,
     title: item.title.trim(),
-    brand: item.vendor.trim(),
+    // Algunas tiendas llenan "vendor" con otra cosa ("columbiaco", el nombre de la colección).
+    brand: store.brand ?? item.vendor.trim(),
     storeId: store.id,
     storeName: store.name,
     category,
@@ -122,7 +142,7 @@ export function shopifyItemToDeal(item: ShopifyItem, store: StoreConfig, fxToCop
     discountPct,
     savings,
     suspicious: discountPct > 80,
-    gender: category === "ropa" ? detectGender(item.title, path.length ? [item.type] : [], store.defaultGender) : undefined,
+    gender: category === "ropa" ? shopifyGender(item, store) : undefined,
   };
 }
 

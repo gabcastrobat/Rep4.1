@@ -73,6 +73,31 @@ describe("Shopify", () => {
     expect(fromCatalog(soldOut)).toBeNull();
   });
 
+  it("usa las etiquetas cuando ni el tipo ni el nombre dicen para quién es", () => {
+    const aguabendita = storeById("aguabendita")!;
+    const [camisa, bikini] = s.aguabendita;
+    expect(deal(camisa, aguabendita).gender).toBe("hombre"); // "Camisa James", etiqueta "Hombre"
+    expect(deal(bikini, aguabendita).gender).toBe("mujer"); // etiqueta "Mujer"
+    expect(deal(camisa, aguabendita).discountPct).toBe(70); // $390.000 → $117.000
+  });
+
+  it("muestra la marca de la tienda en vez de un vendor sucio", () => {
+    const d = deal(s.hushpuppies[0], storeById("hushpuppies")!);
+    expect(s.hushpuppies[0].vendor).toBe("Hush Puppies Colombia Walk Happy");
+    expect(d.brand).toBe("Hush Puppies");
+    expect(d.gender).toBe("hombre"); // sin tipo: sale de la etiqueta
+    expect(deal(s.aguabendita[0], storeById("aguabendita")!).brand).toBe("Agua Bendita"); // vendor = colección
+    expect(deal(s.gef[0]).brand).toBe("Gef"); // sin marca fija se usa el vendor
+  });
+
+  it("un precio antes en 0 no es descuento, y la marca de un solo público llena el vacío", () => {
+    const d = deal(s.dulzamara[0], storeById("dulzamara")!); // VESTIDO EBANO, compare_at 0.00
+    expect(d.price.total).toBe(269_000);
+    expect(d.referencePrice).toBeUndefined();
+    expect(d.discountPct).toBe(0);
+    expect(d.gender).toBe("mujer");
+  });
+
   it("pide la imagen pequeña al CDN", () => {
     expect(resizeShopifyImage("https://cdn.shopify.com/s/files/a.jpg?v=1")).toBe("https://cdn.shopify.com/s/files/a.jpg?v=1&width=400");
     expect(resizeShopifyImage("//cdn.shopify.com/a.jpg")).toBe("https://cdn.shopify.com/a.jpg?width=400");
