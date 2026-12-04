@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { formatCop } from "@/lib/format";
 import {
   SUB_CATEGORIES,
-  SUBSCRIPTIONS,
   activeOffers,
   cheapestPerPerson,
   isOfferActive,
@@ -28,26 +27,26 @@ function cheapestPrice(s: SubService): number {
   return v.length ? Math.min(...v) : Number.POSITIVE_INFINITY;
 }
 
-export function SubscriptionsExplorer({ today }: { today: string }) {
+export function SubscriptionsExplorer({ today, services: all }: { today: string; services: SubService[] }) {
   const [cat, setCat] = useState<SubCategory | "todas">("todas");
   const [sort, setSort] = useState<Sort>("persona");
   const [onlyOffers, setOnlyOffers] = useState(false);
 
-  const offers = useMemo(() => activeOffers(today), [today]);
+  const offers = useMemo(() => activeOffers(today, all), [today, all]);
 
   const services = useMemo(() => {
-    let list = SUBSCRIPTIONS.filter((s) => cat === "todas" || s.category === cat);
+    let list = all.filter((s) => cat === "todas" || s.category === cat);
     if (onlyOffers) list = list.filter((s) => s.plans.some((p) => isOfferActive(p.offer, today)));
     const key = (s: SubService) =>
       sort === "persona" ? cheapestPerPerson(s) ?? Number.POSITIVE_INFINITY : sort === "precio" ? cheapestPrice(s) : 0;
     return [...list].sort((a, b) => (sort === "nombre" ? a.name.localeCompare(b.name) : key(a) - key(b)));
-  }, [cat, sort, onlyOffers, today]);
+  }, [all, cat, sort, onlyOffers, today]);
 
   const familyPlans = useMemo(
     () =>
-      SUBSCRIPTIONS.flatMap((s) => s.plans.filter((p) => p.members > 1 && p.priceCop !== null).map((p) => ({ s, p })))
+      all.flatMap((s) => s.plans.filter((p) => p.members > 1 && p.priceCop !== null).map((p) => ({ s, p })))
         .sort((a, b) => perPerson(a.p)! - perPerson(b.p)!),
-    [],
+    [all],
   );
 
   return (
@@ -234,7 +233,9 @@ function ServiceCard({ service: s, today }: { service: SubService; today: string
                 {p.priceCop !== null ? (
                   <>
                     <p className="font-display text-lg font-bold tabular">{formatCop(p.priceCop)}</p>
-                    <p className="text-[11px] text-muted">al mes, IVA incl.</p>
+                    <p className="text-[11px] text-muted">
+                      {p.priceUsd !== undefined ? `US$${p.priceUsd} + IVA, estimado` : "al mes, IVA incl."}
+                    </p>
                     {each ? (
                       <p className="mt-0.5 text-xs font-semibold text-lime-ink tabular">
                         {formatCop(each)} c/u entre {p.members}

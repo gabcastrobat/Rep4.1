@@ -1,7 +1,7 @@
 import { computeTax } from "./tax";
 import type { PriceBreakdown } from "./types";
 
-export type SubCategory = "video" | "musica" | "juegos" | "productividad";
+export type SubCategory = "video" | "musica" | "juegos" | "productividad" | "ia";
 
 export interface SubOffer {
   label: string;
@@ -15,6 +15,13 @@ export interface SubPlan {
   name: string;
   /** Precio mensual final en COP (IVA incluido). null = no se pudo verificar: se enlaza a la tienda. */
   priceCop: number | null;
+  /**
+   * Servicios que en Colombia cobran en dólares (Claude, ChatGPT Plus, Perplexity): precio mensual en USD
+   * sin impuestos. `withUsdPrices` llena `priceCop` con la TRM del día + IVA del 19 %.
+   */
+  priceUsd?: number;
+  /** TRM usada para `priceCop` cuando el plan cobra en dólares. */
+  usdCop?: number;
   /** Personas con cuenta propia que incluye el plan según el servicio (1 = individual). */
   members: number;
   detail?: string;
@@ -41,6 +48,7 @@ export const SUB_CATEGORIES: { id: SubCategory; label: string }[] = [
   { id: "musica", label: "Música" },
   { id: "juegos", label: "Juegos" },
   { id: "productividad", label: "Productividad" },
+  { id: "ia", label: "IA" },
 ];
 
 const CHECKED = "2026-12-01";
@@ -192,6 +200,61 @@ export const SUBSCRIPTIONS: SubService[] = [
     sharing: "Plan Familiar con Compartir en Familia de Apple.",
     source: { url: "https://www.apple.com/co/apple-tv-plus/", checkedAt: CHECKED, official: true },
   },
+
+  {
+    id: "chatgpt",
+    name: "ChatGPT",
+    category: "ia",
+    color: "#10A37F",
+    url: "https://chatgpt.com/pricing",
+    plans: [
+      { name: "Go", priceCop: 20_900, members: 1, detail: "Precio en pesos anunciado por OpenAI para Colombia" },
+      { name: "Plus", priceCop: null, priceUsd: 20, members: 1, detail: "Cobro en dólares en la web" },
+      { name: "Pro", priceCop: null, priceUsd: 200, members: 1, detail: "Cobro en dólares en la web" },
+    ],
+    sharing: "Una cuenta por persona.",
+    source: { url: "https://www.infobae.com/tecno/2025/12/16/openai-ya-esta-disponible-en-colombia-anuncian-plan-economico-para-chatgpt-premium/", checkedAt: "2026-12-04", official: false },
+  },
+  {
+    id: "claude",
+    name: "Claude",
+    category: "ia",
+    color: "#D97757",
+    url: "https://claude.com/pricing",
+    plans: [
+      { name: "Pro", priceCop: null, priceUsd: 20, members: 1, detail: "US$17 al mes si pagas el año" },
+      { name: "Max 5x", priceCop: null, priceUsd: 100, members: 1, detail: "5 veces el uso de Pro" },
+      { name: "Max 20x", priceCop: null, priceUsd: 200, members: 1, detail: "20 veces el uso de Pro" },
+    ],
+    sharing: "Una cuenta por persona.",
+    source: { url: "https://support.claude.com/en/articles/11049744-how-much-does-the-max-plan-cost", checkedAt: "2026-12-04", official: true },
+  },
+  {
+    id: "googleai",
+    name: "Google AI (Gemini)",
+    category: "ia",
+    color: "#4285F4",
+    url: "https://gemini.google/co/subscriptions/?hl=es-419",
+    plans: [
+      { name: "AI Plus", priceCop: 19_900, members: 1 },
+      { name: "AI Pro", priceCop: 79_000, members: 1, detail: "Gemini con los modelos Pro y 5 TB de almacenamiento" },
+    ],
+    sharing: "El almacenamiento de Google One se comparte con el grupo familiar de Google.",
+    source: { url: "https://gemini.google/co/subscriptions/?hl=es-419", checkedAt: "2026-12-04", official: true },
+  },
+  {
+    id: "perplexity",
+    name: "Perplexity",
+    category: "ia",
+    color: "#1F6F7A",
+    url: "https://www.perplexity.ai/pro",
+    plans: [
+      { name: "Pro", priceCop: null, priceUsd: 20, members: 1, detail: "US$200 al año" },
+      { name: "Max", priceCop: null, priceUsd: 200, members: 1 },
+    ],
+    sharing: "Una cuenta por persona.",
+    source: { url: "https://www.perplexity.ai/pro", checkedAt: "2026-12-04", official: false },
+  },
 ];
 
 /** Fecha de hoy en Colombia, AAAA-MM-DD. */
@@ -209,10 +272,28 @@ export function perPerson(plan: SubPlan): number | null {
   return Math.round(plan.priceCop / Math.max(plan.members, 1));
 }
 
-/** Desglose de IVA: los precios publicados en Colombia ya incluyen el 19 %. */
+/**
+ * Desglose de IVA. Los precios publicados en pesos ya incluyen el 19 %; los que se cobran en dólares
+ * se pasan a pesos con la TRM y se les suma el IVA que el banco retiene al pagar.
+ */
 export function planBreakdown(plan: SubPlan): PriceBreakdown | null {
+  if (plan.priceUsd !== undefined && plan.usdCop) {
+    return computeTax({ amount: plan.priceUsd, currency: "USD", fxToCop: plan.usdCop, includesTax: false, productType: "suscripcion" });
+  }
   if (plan.priceCop === null) return null;
   return computeTax({ amount: plan.priceCop, currency: "COP", fxToCop: 1, includesTax: true, productType: "suscripcion" });
+}
+
+/** Llena el precio en pesos de los planes que cobran en dólares, con la TRM del día. */
+export function withUsdPrices(usdCop: number, services = SUBSCRIPTIONS): SubService[] {
+  return services.map((s) => ({
+    ...s,
+    plans: s.plans.map((p) => {
+      if (p.priceUsd === undefined) return p;
+      const priced = { ...p, usdCop };
+      return { ...priced, priceCop: planBreakdown(priced)!.total };
+    }),
+  }));
 }
 
 export interface ActiveOffer {

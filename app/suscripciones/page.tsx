@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SubscriptionsExplorer } from "@/components/SubscriptionsExplorer";
-import { SUBSCRIPTIONS, todayInBogota } from "@/lib/subscriptions";
+import { getUsdCop } from "@/lib/fx";
+import { SUBSCRIPTIONS, todayInBogota, withUsdPrices } from "@/lib/subscriptions";
 
 export const metadata: Metadata = {
   title: "Suscripciones · pilas.",
   description:
-    "Precios de streaming, música, juegos y productividad en Colombia, con IVA incluido, planes familiares por persona y ofertas vigentes.",
+    "Precios de streaming, música, juegos, productividad e IA en Colombia, con IVA incluido, planes familiares por persona y ofertas vigentes.",
 };
 
 // Se regenera a diario para que las ofertas vencidas desaparezcan solas.
 export const revalidate = 86400;
 
-export default function SuscripcionesPage() {
+export default async function SuscripcionesPage() {
   const today = todayInBogota();
+  const fx = await getUsdCop();
+  const services = withUsdPrices(fx.usdCop);
   const planCount = SUBSCRIPTIONS.reduce((n, s) => n + s.plans.length, 0);
 
   return (
@@ -32,17 +35,22 @@ export default function SuscripcionesPage() {
             </span>
           </h1>
           <p className="mt-4 max-w-xl text-base text-muted text-pretty sm:text-lg">
-            Streaming, música, juegos y productividad en Colombia, con IVA incluido. Mira cuánto sale cada plan, cuánto
+            Streaming, música, juegos, productividad e IA en Colombia, con IVA incluido. Mira cuánto sale cada plan, cuánto
             le toca a cada persona en los planes familiares y qué está en oferta hoy.
           </p>
         </section>
 
-        <SubscriptionsExplorer today={today} />
+        <SubscriptionsExplorer today={today} services={services} />
 
         <section className="mt-16 rounded-3xl border border-line bg-surface p-6 text-sm text-muted sm:p-8">
           <h2 className="font-display text-lg font-bold text-ink">Antes de suscribirte</h2>
           <ul className="mt-3 list-disc space-y-1.5 pl-5">
             <li>Los precios son mensuales, en pesos y con el IVA del 19 % incluido, como los publica cada servicio.</li>
+            <li>
+              Claude, Perplexity y los planes Plus y Pro de ChatGPT cobran en dólares en la web: el valor en pesos es un
+              estimado con la TRM de hoy ({fx.usdCop.toLocaleString("es-CO", { maximumFractionDigits: 0 })}) más el IVA
+              del 19 %. Tu banco puede usar otra tasa y cobrar comisión. En la App Store suelen costar más.
+            </li>
             <li>
               Los marcados como “precio de referencia” no se pudieron leer en la página oficial; confírmalos en la tienda.
             </li>
