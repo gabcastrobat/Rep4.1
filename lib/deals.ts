@@ -214,7 +214,7 @@ async function searchLive(query: string, category: Category | "todo"): Promise<S
 }
 
 /** Cachea cada búsqueda 15 minutos para no golpear a las tiendas con cada tecla. */
-const searchCached = unstable_cache(searchLive, ["search-v10"], { revalidate: 60 * 15, tags: ["search"] });
+const searchCached = unstable_cache(searchLive, ["search-v11"], { revalidate: 60 * 15, tags: ["search"] });
 
 export function normalizeQuery(q: string): string {
   return q.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
@@ -230,11 +230,11 @@ async function buildDailyDeals(): Promise<SearchResult> {
   for (const category of ["tecnologia", "ropa"] as const) {
     for (const store of storesFor(category)) {
       // Una marca de ropa vende solo ropa: basta una consulta a todo su catálogo ordenado por descuento.
-      // Shopify igual: su catálogo es de una sola categoría y se filtra por rebaja.
+      // Shopify y las tiendas VTEX de catálogo completo (Garmin) igual: todo es de su categoría.
       // Las tiendas mixtas (Jumbo, Falabella, Homecenter) necesitan las búsquedas destacadas para no traer de todo.
       const brandStore =
         store.kind === "shopify" ||
-        (store.kind === "vtex" && store.categories.length === 1 && store.categories[0] === "ropa");
+        (store.kind === "vtex" && store.categories.length === 1 && (store.categories[0] === "ropa" || !!store.wholeCatalog));
       const queries = brandStore ? [""] : FEATURED_QUERIES[category];
       for (const query of queries) jobs.push({ store, query, category, mode: "daily" });
     }
@@ -260,7 +260,7 @@ async function buildDailyDeals(): Promise<SearchResult> {
   };
 }
 
-export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v9"], {
+export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v10"], {
   revalidate: 60 * 60 * 24,
   tags: [DAILY_TAG],
 });
