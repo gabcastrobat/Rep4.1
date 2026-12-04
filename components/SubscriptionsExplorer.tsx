@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { formatCop } from "@/lib/format";
+import { outboundHref } from "@/lib/outbound";
 import {
   SUB_CATEGORIES,
   activeOffers,
@@ -67,9 +68,9 @@ export function SubscriptionsExplorer({ today, services: all }: { today: string;
             {offers.map(({ service, plan, offer }) => (
               <a
                 key={`${service.id}-${plan.name}`}
-                href={service.url}
+                href={outboundHref(service.url, "oferta-sub")}
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener noreferrer nofollow"
                 className="group relative flex w-64 shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl border border-line bg-surface p-4 transition hover:border-ink/30"
               >
                 <span className="absolute inset-x-0 top-0 h-1" style={{ background: service.color }} aria-hidden />
@@ -278,18 +279,18 @@ function ServiceCard({ service: s, today }: { service: SubService; today: string
 
       <div className="mt-auto flex flex-wrap gap-2 px-4 pb-4">
         <a
-          href={s.url}
+          href={outboundHref(s.url, "plan")}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener noreferrer nofollow"
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90"
         >
           Suscribirme ↗
         </a>
         {s.lankUrl ? (
           <a
-            href={s.lankUrl}
+            href={outboundHref(s.lankUrl, "lank")}
             target="_blank"
-            rel="noopener noreferrer"
+            rel="noopener noreferrer nofollow"
             title="Lank permite compartir el costo con otras personas. Opera en Chile, México y Perú; no está confirmado en Colombia."
             className="inline-flex items-center justify-center rounded-xl border border-line px-4 py-2.5 text-sm font-semibold transition hover:border-ink/40"
           >

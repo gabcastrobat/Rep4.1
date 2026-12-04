@@ -1,5 +1,6 @@
 import type { Deal } from "@/lib/types";
 import { formatCop } from "@/lib/format";
+import { outboundHref } from "@/lib/outbound";
 
 export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string }) {
   const { price } = deal;
@@ -113,9 +114,9 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
         ) : null}
 
         <a
-          href={deal.url}
+          href={outboundHref(deal.url, "tarjeta")}
           target="_blank"
-          rel="noopener noreferrer"
+          rel="noopener noreferrer nofollow"
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-ink px-3 py-2.5 text-sm font-semibold text-bg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
         >
           <span className="sm:hidden">Ver oferta</span>
