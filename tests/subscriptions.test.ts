@@ -6,6 +6,7 @@ import {
   perPerson,
   planBreakdown,
   todayInBogota,
+  withUsdPrices,
 } from "@/lib/subscriptions";
 
 const spotify = SUBSCRIPTIONS.find((s) => s.id === "spotify")!;
@@ -40,5 +41,17 @@ describe("suscripciones", () => {
       expect(s.source.checkedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(s.plans.length).toBeGreaterThan(0);
     }
+  });
+
+  it("pasa a pesos los planes de IA que cobran en dólares, con IVA", () => {
+    const claude = withUsdPrices(4_000).find((s) => s.id === "claude")!;
+    const pro = claude.plans.find((p) => p.name === "Pro")!;
+    expect(pro.priceCop).toBe(95_200); // US$20 × 4.000 + 19 %
+    expect(planBreakdown(pro)).toMatchObject({ base: 80_000, iva: 15_200, total: 95_200 });
+    // Los que ya tienen precio en pesos no cambian.
+    const google = withUsdPrices(4_000).find((s) => s.id === "googleai")!;
+    expect(google.plans.find((p) => p.name === "AI Pro")!.priceCop).toBe(79_000);
+    // Sin TRM no se inventa precio.
+    expect(SUBSCRIPTIONS.find((s) => s.id === "claude")!.plans[0].priceCop).toBeNull();
   });
 });

@@ -93,7 +93,9 @@ export function computeTax(input: TaxInput): PriceBreakdown {
       taxNote = `Supera ${TAX_RULES.computerCapUvt} UVT (${fmt(cap)}), así que paga IVA del ${pct} %.`;
     }
   } else if (input.productType === "suscripcion") {
-    taxNote = `Servicio digital: el precio publicado en Colombia ya incluye el IVA del ${pct} %.`;
+    taxNote = input.includesTax
+      ? `Servicio digital: el precio publicado en Colombia ya incluye el IVA del ${pct} %.`
+      : `Se cobra en ${input.currency}: lo pasamos a pesos con la TRM del día y sumamos el IVA del ${pct} % por servicio digital del exterior (estimado). Tu banco puede usar otra tasa y cobrar comisión.`;
   } else if (input.productType === "juego") {
     taxNote = input.includesTax
       ? `Juego digital: IVA del ${pct} % por servicio digital desde el exterior, incluido en el precio de la tienda (estimado).`
