@@ -2,12 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   addItem,
   groupByStore,
+  isPayableStore,
   itemFromDeal,
   parseCart,
+  productRef,
   setQty,
   setVariant,
   shopifyCartUrl,
   shopifyHandle,
+  vtexLinkText,
   type CartItem,
 } from "@/lib/cart";
 import { applyRule } from "@/lib/affiliates";
@@ -32,11 +35,28 @@ const deal = (over: Partial<Deal>): Deal => ({
 });
 
 describe("carrito", () => {
-  it("toma el handle de Shopify solo en tiendas Shopify", () => {
+  it("identifica el producto en la API de su tienda (Shopify o VTEX)", () => {
     expect(shopifyHandle("https://www.gef.co/products/jean-recto-azul")).toBe("jean-recto-azul");
     expect(shopifyHandle("https://www.olimpica.com/portatil/p")).toBeUndefined();
-    expect(itemFromDeal(deal({})).handle).toBe("jean-recto-azul");
-    expect(itemFromDeal(deal({ id: "olimpica:9", storeId: "olimpica", url: "https://www.olimpica.com/products/x" })).handle).toBeUndefined();
+    expect(vtexLinkText("https://www.studiof.com.co/blusa-halter-natural/p")).toBe("blusa-halter-natural");
+    expect(productRef("gef", "https://www.gef.co/products/jean-recto-azul")).toBe("jean-recto-azul");
+    expect(productRef("studiof", "https://www.studiof.com.co/blusa-halter-natural/p")).toBe("blusa-halter-natural");
+    // Una URL con forma Shopify en una tienda VTEX no cuenta.
+    expect(productRef("olimpica", "https://www.olimpica.com/products/x")).toBeUndefined();
+    expect(productRef("falabella", "https://www.falabella.com.co/falabella-co/product/1/x/1")).toBeUndefined();
+  });
+
+  it("solo se pagan en pilas. las tiendas Shopify y VTEX en pesos", () => {
+    expect(isPayableStore("gef")).toBe(true);
+    expect(isPayableStore("studiof")).toBe(true);
+    expect(isPayableStore("falabella")).toBe(false);
+    expect(isPayableStore("homecenter")).toBe(false);
+    expect(isPayableStore("no-existe")).toBe(false);
+  });
+
+  it("lee carritos viejos con el id de variante como número", () => {
+    const old = JSON.stringify([{ ...itemFromDeal(deal({})), variantId: 44065704738995 }]);
+    expect(parseCart(old)[0].variantId).toBe("44065704738995");
   });
 
   it("suma unidades del mismo producto y limita la cantidad", () => {
@@ -49,8 +69,8 @@ describe("carrito", () => {
   });
 
   it("arma el permalink de Shopify solo cuando todo tiene talla", () => {
-    expect(shopifyCartUrl("www.gef.co", [{ variantId: 11, qty: 2 }, { variantId: 22, qty: 1 }])).toBe("https://www.gef.co/cart/11:2,22:1");
-    expect(shopifyCartUrl("www.gef.co", [{ variantId: 11, qty: 1 }, { qty: 1 }])).toBeNull();
+    expect(shopifyCartUrl("www.gef.co", [{ variantId: "11", qty: 2 }, { variantId: "22", qty: 1 }])).toBe("https://www.gef.co/cart/11:2,22:1");
+    expect(shopifyCartUrl("www.gef.co", [{ variantId: "11", qty: 1 }, { qty: 1 }])).toBeNull();
   });
 
   it("agrupa por tienda con subtotal, ahorro y checkout", () => {
@@ -65,14 +85,14 @@ describe("carrito", () => {
     expect(olimpica.shopify).toBe(false);
     expect(olimpica.checkoutUrl).toBeNull();
 
-    items = setVariant(items, "gef:1", { id: 44065704738995, title: "32", available: true, price: 42_990 });
+    items = setVariant(items, "gef:1", { id: "44065704738995", title: "32", available: true, price: 42_990 });
     [gef] = groupByStore(items);
     expect(gef.checkoutUrl).toBe("https://www.gef.co/cart/44065704738995:1");
     expect(gef.total).toBe(42_990);
   });
 
   it("el checkout pasa por /api/go y recibe el código de afiliado", () => {
-    const url = shopifyCartUrl("www.gef.co", [{ variantId: 7, qty: 1 }])!;
+    const url = shopifyCartUrl("www.gef.co", [{ variantId: "7", qty: 1 }])!;
     const target = parseOutbound(url)!;
     expect(target.destination.id).toBe("gef");
     expect(applyRule(target.url, { params: { discount: "PILAS10" } }).toString()).toBe("https://www.gef.co/cart/7:1?discount=PILAS10");

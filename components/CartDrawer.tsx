@@ -1,10 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { groupByStore, itemCount, MAX_QTY, type CartItem, type CartVariant, type StoreGroup } from "@/lib/cart";
+import { groupByStore, itemCount, MAX_QTY, productRef, type CartItem, type CartVariant, type StoreGroup } from "@/lib/cart";
 import { formatCop } from "@/lib/format";
+import { formatRate } from "@/lib/pricing";
 import { isAffiliateUrl, outboundHref, outboundRel } from "@/lib/outbound";
 import { STORES } from "@/lib/stores";
+import { useAccount } from "./AccountContext";
 import { AffiliateNote, useAffiliateIds } from "./AffiliateContext";
 import { useCart } from "./CartContext";
 
@@ -14,11 +17,11 @@ type VariantsState = { option: string; variants: CartVariant[] } | { error: stri
 /** Variantes ya pedidas, para no repetir la consulta al abrir y cerrar el carrito. */
 const variantsCache = new Map<string, Promise<VariantsState>>();
 
-function loadVariants(storeId: string, handle: string): Promise<VariantsState> {
-  const key = `${storeId}/${handle}`;
+function loadVariants(storeId: string, url: string): Promise<VariantsState> {
+  const key = `${storeId}|${url}`;
   let p = variantsCache.get(key);
   if (!p) {
-    p = fetch(`/api/variants?${new URLSearchParams({ store: storeId, handle })}`)
+    p = fetch(`/api/variants?${new URLSearchParams({ store: storeId, url })}`)
       .then(async (r) => {
         const data = await r.json();
         if (!r.ok) return { error: data.error ?? "No pudimos leer las tallas" };
@@ -30,15 +33,16 @@ function loadVariants(storeId: string, handle: string): Promise<VariantsState> {
   return p;
 }
 
-/** Selector de talla/color de un producto Shopify. Si solo hay una opción disponible, la elige sola. */
+/** Selector de talla/color (tiendas Shopify y VTEX). Si solo hay una opción disponible, la elige sola. */
 function VariantPicker({ item }: { item: CartItem }) {
   const { setVariant } = useCart();
   const [state, setState] = useState<VariantsState>(null);
+  const ref = productRef(item.storeId, item.url);
 
   useEffect(() => {
-    if (!item.handle) return;
+    if (!ref) return;
     let alive = true;
-    loadVariants(item.storeId, item.handle).then((s) => {
+    loadVariants(item.storeId, item.url).then((s) => {
       if (!alive) return;
       setState(s);
       if (s && "variants" in s && !item.variantId) {
@@ -49,9 +53,9 @@ function VariantPicker({ item }: { item: CartItem }) {
     return () => {
       alive = false;
     };
-  }, [item.handle, item.storeId, item.id, item.variantId, setVariant]);
+  }, [ref, item.url, item.storeId, item.id, item.variantId, setVariant]);
 
-  if (!item.handle) return null;
+  if (!ref) return null;
   if (!state) return <div className="skeleton mt-2 h-8 w-32 rounded-lg" aria-label="Cargando tallas" />;
   if ("error" in state) return <p className="mt-2 text-xs text-warn">{state.error}</p>;
   if (state.variants.length === 1 && state.variants[0].title === "Única") return null;
@@ -63,7 +67,7 @@ function VariantPicker({ item }: { item: CartItem }) {
       <select
         value={item.variantId ?? ""}
         onChange={(e) => {
-          const v = state.variants.find((x) => x.id === Number(e.target.value));
+          const v = state.variants.find((x) => x.id === e.target.value);
           if (v) setVariant(item.id, v);
         }}
         className={`rounded-lg border bg-surface px-2 py-1.5 text-xs font-semibold ${
@@ -100,7 +104,7 @@ function QtyStepper({ item }: { item: CartItem }) {
   );
 }
 
-function Line({ item, shopify }: { item: CartItem; shopify: boolean }) {
+function Line({ item, shopify, picker }: { item: CartItem; shopify: boolean; picker: boolean }) {
   const { remove } = useCart();
   const affiliateIds = useAffiliateIds();
   return (
@@ -128,7 +132,7 @@ function Line({ item, shopify }: { item: CartItem; shopify: boolean }) {
             </svg>
           </button>
         </div>
-        {shopify ? <VariantPicker item={item} /> : null}
+        {picker ? <VariantPicker item={item} /> : null}
         <div className="mt-2 flex items-center justify-between gap-2">
           <QtyStepper item={item} />
           <div className="text-right">
@@ -153,8 +157,9 @@ function Line({ item, shopify }: { item: CartItem; shopify: boolean }) {
   );
 }
 
-function Group({ g }: { g: StoreGroup }) {
+function Group({ g, payInPilas }: { g: StoreGroup; payInPilas: boolean }) {
   const affiliateIds = useAffiliateIds();
+  const viaPilas = payInPilas && g.payable;
   return (
     <section className="rounded-2xl border border-line bg-surface p-4" aria-label={`Productos de ${g.storeName}`}>
       <header className="flex items-center justify-between gap-2">
@@ -162,7 +167,9 @@ function Group({ g }: { g: StoreGroup }) {
           <span className="size-2.5 rounded-full ring-1 ring-ink/20" style={{ background: storeColor(g.storeId) }} aria-hidden />
           {g.storeName}
         </p>
-        {g.shopify ? (
+        {viaPilas ? (
+          <span className="rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#12150f]">Paga en pilas.</span>
+        ) : g.shopify ? (
           <span className="rounded-full bg-lime px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#12150f]">Pago directo</span>
         ) : (
           <span className="text-[11px] text-muted">Compra producto por producto</span>
@@ -170,7 +177,7 @@ function Group({ g }: { g: StoreGroup }) {
       </header>
       <ul className="divide-y divide-line">
         {g.items.map((x) => (
-          <Line key={x.id} item={x} shopify={g.shopify} />
+          <Line key={x.id} item={x} shopify={g.shopify} picker={g.shopify || viaPilas} />
         ))}
       </ul>
       <div className="mt-1 flex items-center justify-between border-t border-line pt-3 text-sm">
@@ -186,16 +193,20 @@ function Group({ g }: { g: StoreGroup }) {
               href={outboundHref(g.checkoutUrl, "carrito")}
               target="_blank"
               rel={outboundRel(g.checkoutUrl, affiliateIds)}
-              className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-bg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+              className={
+                viaPilas
+                  ? "mt-3 flex items-center justify-center gap-1.5 text-xs font-semibold text-muted underline underline-offset-4 hover:text-ink"
+                  : "mt-3 flex items-center justify-center gap-2 rounded-xl bg-ink px-4 py-3 text-sm font-bold text-bg transition hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime"
+              }
             >
-              Pagar en {g.storeName} · {formatCop(g.total)}
+              {viaPilas ? `O paga directo en ${g.storeName}, sin comisión` : `Pagar en ${g.storeName} · ${formatCop(g.total)}`}
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden>
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
             </a>
             {isAffiliateUrl(g.checkoutUrl, affiliateIds) ? <AffiliateNote className="mt-1 text-center" /> : null}
           </>
-        ) : (
+        ) : viaPilas ? null : (
           <p className="mt-3 rounded-xl border border-dashed border-hot/50 px-3 py-2.5 text-center text-xs font-semibold text-hot">
             Elige talla u opción en cada producto para pagar
           </p>
@@ -206,8 +217,52 @@ function Group({ g }: { g: StoreGroup }) {
 }
 
 /** Cajón lateral del carrito, agrupado por tienda. */
+/** Resumen y botón para pagar en pilas. los productos de tiendas que se pueden cobrar aquí. */
+function PayInPilas({ groups }: { groups: StoreGroup[] }) {
+  const { commissionRate, user, testMode } = useAccount();
+  const { setOpen } = useCart();
+  const payable = groups.filter((g) => g.payable).flatMap((g) => g.items);
+  if (!payable.length) return null;
+  const subtotal = payable.reduce((n, x) => n + x.price * x.qty, 0);
+  const commission = Math.round(subtotal * commissionRate);
+  const missing = payable.filter((x) => !x.variantId).length;
+  const others = groups.filter((g) => !g.payable).length;
+  const href = user ? "/checkout" : `/entrar?${new URLSearchParams({ next: "/checkout" })}`;
+  return (
+    <div className="mb-3 rounded-2xl bg-ink p-4 text-bg">
+      <p className="flex justify-between text-sm">
+        <span className="opacity-70">Productos ({payable.reduce((n, x) => n + x.qty, 0)})</span>
+        <span className="tabular">{formatCop(subtotal)}</span>
+      </p>
+      <p className="flex justify-between text-sm">
+        <span className="opacity-70">Servicio pilas. ({formatRate(commissionRate)})</span>
+        <span className="tabular">{formatCop(commission)}</span>
+      </p>
+      {missing ? (
+        <p className="mt-3 rounded-xl border border-dashed border-bg/40 px-3 py-2.5 text-center text-xs font-semibold">
+          Elige talla u opción en {missing === 1 ? "1 producto" : `${missing} productos`} para pagar
+        </p>
+      ) : (
+        <Link
+          href={href}
+          onClick={() => setOpen(false)}
+          className="mt-3 flex items-center justify-center gap-2 rounded-xl bg-lime px-4 py-3 text-sm font-bold text-[#12150f] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-bg"
+        >
+          Pagar todo en pilas. · {formatCop(subtotal + commission)}
+        </Link>
+      )}
+      <p className="mt-2 text-[11px] leading-relaxed opacity-70">
+        Un solo pago con Wompi (tarjeta, PSE, Nequi) y nosotros hacemos el pedido en cada tienda.
+        {others ? (others === 1 ? " La otra tienda se paga directo allá." : ` Las otras ${others} tiendas se pagan directo allá.`) : ""}
+        {testMode ? " Modo prueba: no se cobra plata real." : ""}
+      </p>
+    </div>
+  );
+}
+
 export function CartDrawer() {
   const { items, open, setOpen, clear } = useCart();
+  const { payEnabled } = useAccount();
   const panelRef = useRef<HTMLDivElement>(null);
   const groups = groupByStore(items);
   const total = groups.reduce((n, g) => n + g.total, 0);
@@ -267,13 +322,14 @@ export function CartDrawer() {
           <>
             <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
               {groups.map((g) => (
-                <Group key={g.storeId} g={g} />
+                <Group key={g.storeId} g={g} payInPilas={payEnabled} />
               ))}
               <button type="button" onClick={clear} className="w-full py-2 text-xs text-muted underline underline-offset-4 hover:text-ink">
                 Vaciar carrito
               </button>
             </div>
             <footer className="border-t border-line bg-surface px-5 py-4">
+              {payEnabled ? <PayInPilas groups={groups} /> : null}
               {savings ? (
                 <p className="flex justify-between text-sm">
                   <span className="text-muted">Te ahorras</span>
@@ -285,8 +341,9 @@ export function CartDrawer() {
                 <span className="font-display text-2xl font-bold tabular">{formatCop(total)}</span>
               </p>
               <p className="mt-2 text-[11px] leading-relaxed text-muted">
-                Pagas directo en cada tienda: pilas. no cobra ni ve tus datos de pago. Precios de la vitrina; la
-                tienda confirma el valor final y el envío.
+                {payEnabled
+                  ? "Precios de la vitrina: al pagar en pilas. los confirmamos en vivo con cada tienda. El envío no va incluido: si la tienda lo cobra, te avisamos antes de comprar."
+                  : "Pagas directo en cada tienda: pilas. no cobra ni ve tus datos de pago. Precios de la vitrina; la tienda confirma el valor final y el envío."}
               </p>
             </footer>
           </>
@@ -295,8 +352,9 @@ export function CartDrawer() {
             <div>
               <p className="font-display text-lg font-semibold">Tu carrito está vacío</p>
               <p className="mt-1 text-sm text-muted">
-                Junta ofertas de varias tiendas y paga cada grupo en su tienda. En Gef, Punto Blanco, Agua Bendita y
-                las demás tiendas Shopify pasas directo al checkout con tu talla.
+                {payEnabled
+                  ? "Junta ofertas de Gef, Studio F, Panamericana y muchas más, y págalas todas en un solo pago con pilas."
+                  : "Junta ofertas de varias tiendas y paga cada grupo en su tienda. En Gef, Punto Blanco, Agua Bendita y las demás tiendas Shopify pasas directo al checkout con tu talla."}
               </p>
               <button
                 type="button"

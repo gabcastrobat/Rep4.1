@@ -2,8 +2,11 @@ import { storeById } from "./stores";
 import type { Deal } from "./types";
 
 /**
- * Carrito multi-tienda. pilas. no vende nada: el carrito junta ofertas de varias tiendas y, al pagar,
- * entrega cada grupo a su tienda.
+ * Carrito multi-tienda. Dos formas de pagar:
+ *
+ * - **En pilas.** (tiendas Shopify y VTEX, con login): se cobra todo con Wompi más la comisión de pilas.
+ *   y pilas. hace el pedido en cada tienda a nombre del cliente (`lib/checkout.ts`, `lib/orders.ts`).
+ * - **Directo en la tienda**:
  *
  * - Tiendas Shopify: se arma un "cart permalink" (`https://tienda/cart/VARIANTE:CANTIDAD,…`), que abre el
  *   checkout de la tienda con los productos y la talla elegida ya cargados. Sale por `/api/go`, así que los
@@ -15,7 +18,8 @@ import type { Deal } from "./types";
  */
 
 export interface CartVariant {
-  id: number;
+  /** Shopify: id numérico de la variante. VTEX: id del SKU. Siempre como texto. */
+  id: string;
   title: string;
   available: boolean;
   /** Precio en COP con impuestos (las tiendas Shopify del buscador publican en COP con IVA). */
@@ -35,10 +39,8 @@ export interface CartItem {
   price: number;
   referencePrice?: number;
   qty: number;
-  /** Solo Shopify: handle del producto, para pedir sus variantes. */
-  handle?: string;
-  /** Solo Shopify: variante (talla/color) elegida. */
-  variantId?: number;
+  /** Variante (talla/color) elegida: Shopify o VTEX. */
+  variantId?: string;
   variantTitle?: string;
   addedAt: number;
 }
@@ -60,6 +62,33 @@ export function isShopifyStore(storeId: string): boolean {
   return storeById(storeId)?.kind === "shopify";
 }
 
+/** `linkText` de una URL de producto VTEX (`https://tienda/<linkText>/p`). */
+export function vtexLinkText(url: string): string | undefined {
+  try {
+    const m = new URL(url).pathname.match(/^\/([a-z0-9][a-z0-9_.-]*)\/p\/?$/i);
+    return m?.[1];
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * ¿Se puede pagar en pilas.? Solo tiendas Shopify y VTEX (de ahí se leen tallas y precio en vivo) que
+ * cobren en pesos. Falabella, Homecenter y los juegos siguen comprándose en la tienda.
+ */
+export function isPayableStore(storeId: string): boolean {
+  const s = storeById(storeId);
+  return !!s && (s.kind === "shopify" || s.kind === "vtex") && s.currency === "COP" && !s.categories.includes("juegos");
+}
+
+/** Lo que identifica el producto en la API de su tienda: el handle (Shopify) o el linkText (VTEX). */
+export function productRef(storeId: string, url: string): string | undefined {
+  const kind = storeById(storeId)?.kind;
+  if (kind === "shopify") return shopifyHandle(url);
+  if (kind === "vtex") return vtexLinkText(url);
+  return undefined;
+}
+
 export function itemFromDeal(deal: Deal, now = Date.now()): CartItem {
   return {
     id: deal.id,
@@ -72,7 +101,6 @@ export function itemFromDeal(deal: Deal, now = Date.now()): CartItem {
     price: deal.price.total,
     referencePrice: deal.referencePrice,
     qty: 1,
-    handle: isShopifyStore(deal.storeId) ? shopifyHandle(deal.url) : undefined,
     addedAt: now,
   };
 }
@@ -115,6 +143,8 @@ export interface StoreGroup {
   storeId: string;
   storeName: string;
   shopify: boolean;
+  /** Se puede pagar en pilas. */
+  payable: boolean;
   items: CartItem[];
   total: number;
   savings: number;
@@ -140,6 +170,7 @@ export function groupByStore(items: CartItem[]): StoreGroup[] {
       storeId: x.storeId,
       storeName: x.storeName,
       shopify: store?.kind === "shopify",
+      payable: isPayableStore(x.storeId),
       items: [],
       total: 0,
       savings: 0,
@@ -180,5 +211,10 @@ export function parseCart(raw: string | null): CartItem[] {
         typeof x.price === "number" &&
         x.price >= 0,
     )
-    .map((x) => ({ ...x, qty: clampQty(x.qty) }));
+    .map((x) => ({
+      ...x,
+      qty: clampQty(x.qty),
+      // Carritos guardados antes de VTEX tenían el id de Shopify como número.
+      variantId: x.variantId === undefined || x.variantId === null ? undefined : String(x.variantId),
+    }));
 }
