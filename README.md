@@ -50,6 +50,26 @@ Todo botón que lleva a una tienda o a un servicio de suscripción apunta a `/ap
   - En **Analytics → Events**, como evento `clic_salida` con `destino` y `origen`. Vercel solo guarda eventos personalizados en los planes Pro y Enterprise; en Hobby solo quedan los logs.
 - Los bots (vistas previas de WhatsApp, buscadores) siguen el enlace pero no se cuentan.
 
+## Carrito
+
+Botón verde en cada tarjeta y carrito en el encabezado. Se guarda en el navegador (`localStorage`): no hay cuentas ni datos personales en el servidor, y pilas. nunca cobra.
+
+- **Tiendas Shopify** (Gef, Punto Blanco, Agua Bendita, Dulzamara, Mussi, Hush Puppies, Merrell, Columbia, Baby Fresh, Mac Center, iShop): en el carrito se elige talla o color (lo lee `/api/variants` de `/products/<handle>.js` de la tienda) y el botón **Pagar en …** abre el checkout de la tienda con todo cargado, vía *cart permalink* (`https://tienda/cart/VARIANTE:CANTIDAD,…`).
+- **Las demás tiendas** (VTEX, Falabella, Homecenter, juegos): el carrito suma y compara, y cada producto lleva a su página.
+- El checkout sale por `/api/go` con origen `carrito`, así que se cuenta como clic y recibe el programa de afiliados de la tienda.
+
+La lógica está en `lib/cart.ts` (probada en `tests/cart.test.ts`); la interfaz en `components/CartContext.tsx` y `components/CartDrawer.tsx`.
+
+## Cómo gana plata pilas.: afiliados en el checkout
+
+El carrito convierte cada compra en una venta atribuible. Con tiendas Shopify la forma más directa es un **código de descuento de afiliado**: la marca te da un código (por su programa propio o por Shopify Collabs), lo pones en `AFFILIATES` como parámetro `discount`, y el permalink del carrito lo aplica solo en el checkout. La tienda ve tu código en cada pedido y te paga la comisión acordada; quien compra recibe el descuento.
+
+```json
+{ "gef": { "params": { "discount": "PILAS10" } }, "aguabendita": { "params": { "discount": "PILAS10" } } }
+```
+
+Pasos: 1) escribe a las marcas (o únete a su programa) y negocia comisión + código; 2) pega el JSON en Vercel → `AFFILIATES` y redeploy; 3) mide en Vercel → Logs los `"evento":"clic_salida"` con `"origen":"carrito"` y `"afiliado":true`, y cruza con el reporte de ventas que te da la marca.
+
 ## Afiliados
 
 Los programas de afiliados se activan con la variable de entorno `AFFILIATES` en Vercel (**Settings → Environment Variables**, y luego un redeploy). No hay que tocar código. Es un JSON cuya clave es el id de la tienda (`lib/stores.ts`), del servicio (`lib/subscriptions.ts`) o `lank`. Cada programa entrega su enlace de una de dos formas, y se copia tal cual del panel del programa:

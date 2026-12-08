@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ThemeToggle } from "./ThemeToggle";
+import { CartButton } from "./CartContext";
 import { formatCop } from "@/lib/format";
 import type { FxQuote } from "@/lib/fx";
 
@@ -37,6 +38,7 @@ export function SiteHeader({ fx, active }: { fx?: FxQuote; active?: "ofertas" | 
             Suscripciones
           </Link>
         )}
+        <CartButton />
         <ThemeToggle />
       </div>
     </header>
