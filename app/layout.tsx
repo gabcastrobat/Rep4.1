@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { AffiliateProvider } from "@/components/AffiliateContext";
+import { CartProvider } from "@/components/CartContext";
 import { activeAffiliateIds } from "@/lib/affiliates";
 import "./globals.css";
 
@@ -29,7 +30,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="grain min-h-dvh">
-        <AffiliateProvider ids={activeAffiliateIds()}>{children}</AffiliateProvider>
+        <AffiliateProvider ids={activeAffiliateIds()}>
+          <CartProvider>{children}</CartProvider>
+        </AffiliateProvider>
         <Analytics />
       </body>
     </html>

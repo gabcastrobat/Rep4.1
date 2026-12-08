@@ -10,7 +10,7 @@ import { SUBSCRIPTIONS } from "./subscriptions";
  */
 
 /** Desde qué parte de la interfaz salió el clic. */
-export const CLICK_ORIGINS = ["tarjeta", "destacado", "oferta-sub", "plan", "lank"] as const;
+export const CLICK_ORIGINS = ["tarjeta", "destacado", "oferta-sub", "plan", "lank", "carrito"] as const;
 export type ClickOrigin = (typeof CLICK_ORIGINS)[number];
 
 export type DestinationKind = "tienda" | "suscripcion" | "lank";
