@@ -2,7 +2,7 @@
   "name": "pilas-ofertas",
   "version": "1.0.0",
   "private": true,
-  "description": "Buscador de ofertas en tiempo real (tecnología y ropa) en tiendas colombianas, con precios en COP e impuestos incluidos.",
+  "description": "Buscador de ofertas en tiempo real (tecnología, ropa, libros y juegos) en tiendas colombianas, con precios en COP e impuestos incluidos.",
   "scripts": {
     "dev": "next dev",
     "build": "next build",

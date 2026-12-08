@@ -7,7 +7,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Pilas · Ofertas con IVA incluido",
   description:
-    "Las mejores ofertas de tecnología y ropa en tiendas colombianas, en tiempo real y con el precio final en pesos, impuestos incluidos.",
+    "Las mejores ofertas de tecnología, ropa de mujer y hombre, libros y videojuegos en tiendas colombianas, en tiempo real y con el precio final en pesos, impuestos incluidos.",
 };
 
 export const viewport: Viewport = {

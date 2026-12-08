@@ -43,7 +43,7 @@ export default async function Home() {
             </span>
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-base text-muted text-pretty sm:text-lg">
-            Tecnología, ropa y videojuegos de varias tiendas en un solo lugar. Cada precio en pesos colombianos, con
+            Tecnología, moda para mujer y hombre, libros y videojuegos de varias tiendas en un solo lugar. Cada precio en pesos colombianos, con
             el desglose de cuánto es producto y cuánto es impuesto.
           </p>
         </section>
@@ -68,6 +68,9 @@ export default async function Home() {
             <Rule title="Computadores excluidos">
               Portátiles y de escritorio de hasta {TAX_RULES.computerCapUvt} UVT ({formatCop(computerCap())}) no pagan
               IVA.
+            </Rule>
+            <Rule title="Libros exentos">
+              Los libros no pagan IVA (art. 478 E.T.): el precio de Panamericana o Jumbo es todo producto.
             </Rule>
             <Rule title="Celulares y tabletas excluidos">
               Hasta {TAX_RULES.mobileCapUvt} UVT ({formatCop(mobileCap())}) no pagan IVA. Por encima, {ivaPct} %.

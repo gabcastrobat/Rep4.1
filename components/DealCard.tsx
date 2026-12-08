@@ -7,12 +7,13 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
   const { price } = deal;
   const hasDiscount = deal.discountPct > 0 && deal.referencePrice;
   const isGame = deal.category === "juegos";
+  const isBook = deal.category === "libros";
   const isFree = price.total === 0;
   const affiliateIds = useAffiliateIds();
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-[0_12px_40px_-20px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-      <div className={`relative ${isGame ? "aspect-video bg-[#0b0d0a]" : "aspect-square bg-white"}`}>
+      <div className={`relative ${isGame ? "aspect-video bg-[#0b0d0a]" : isBook ? "aspect-[4/5] bg-white" : "aspect-square bg-white"}`}>
         {deal.image ? (
           // Las imágenes vienen de CDNs distintos por tienda; <img> evita configurar cada dominio.
           // eslint-disable-next-line @next/next/no-img-element
@@ -22,7 +23,7 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
             loading="lazy"
             decoding="async"
             className={`size-full transition duration-300 group-hover:scale-[1.03] motion-reduce:transition-none ${
-              isGame ? "object-cover" : "object-contain p-4"
+              isGame ? "object-cover" : isBook ? "object-contain p-3 drop-shadow-[0_8px_14px_rgba(0,0,0,0.18)]" : "object-contain p-4"
             }`}
           />
         ) : (

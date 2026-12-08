@@ -9,6 +9,7 @@ function envNumber(name: string, fallback: number): number {
 /**
  * Reglas de IVA en Colombia (Estatuto Tributario).
  * - Tarifa general: 19 %.
+ * - Art. 478: los libros están exentos (tarifa 0 %).
  * - Art. 424: excluidos los computadores personales (escritorio o portátil) que no superen 50 UVT
  *   y los dispositivos móviles inteligentes (celulares y tabletas) que no superen 22 UVT.
  * - UVT 2026: $52.374 (Resolución DIAN 000238 de 2025).
@@ -39,6 +40,7 @@ const CAT_TABLET = /tablet/i;
 /** Decide si el producto es computador, celular, tableta u otra cosa (gravada al 19 %). */
 export function detectProductType(title: string, categoryPath: string[], category: Category): ProductType {
   if (category === "ropa") return "ropa";
+  if (category === "libros") return "libro";
   if (category === "juegos") return "juego";
   const t = title.trim();
   if (STARTS_COMPUTER.test(t)) return "computador";
@@ -92,6 +94,9 @@ export function computeTax(input: TaxInput): PriceBreakdown {
     } else {
       taxNote = `Supera ${TAX_RULES.computerCapUvt} UVT (${fmt(cap)}), así que paga IVA del ${pct} %.`;
     }
+  } else if (input.productType === "libro") {
+    rate = 0;
+    taxNote = "Los libros están exentos de IVA (art. 478 E.T.): el precio de la tienda no lleva el 19 %.";
   } else if (input.productType === "suscripcion") {
     taxNote = input.includesTax
       ? `Servicio digital: el precio publicado en Colombia ya incluye el IVA del ${pct} %.`
@@ -138,7 +143,8 @@ export function computeTax(input: TaxInput): PriceBreakdown {
     iva,
     ivaRate: rate,
     total,
-    taxLabel: total === 0 ? "Gratis" : rate === 0 ? "Excluido de IVA" : `IVA ${ratePct} %`,
+    taxLabel:
+      total === 0 ? "Gratis" : input.productType === "libro" && rate === 0 ? "Exento de IVA" : rate === 0 ? "Excluido de IVA" : `IVA ${ratePct} %`,
     taxNote,
     sourceCurrency: input.currency,
     fxRate: fx,
