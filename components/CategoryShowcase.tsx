@@ -282,7 +282,7 @@ export function BooksBanner({ storeNames }: { storeNames: string[] }) {
           Los libros no pagan IVA. <span className="text-lime">El precio que ves es el final.</span>
         </p>
         <p className="mt-2 text-sm opacity-70">
-          Novela, infantil, historia, autoayuda y más de {storeNames.join(" y ")}, ordenados por mayor descuento.
+          Novela, infantil, historia, autoayuda y más de {new Intl.ListFormat("es", { type: "conjunction" }).format(storeNames)}, ordenados por mayor descuento.
         </p>
       </div>
       <p aria-hidden className="relative z-10 hidden shrink-0 text-right font-display leading-none sm:block">
