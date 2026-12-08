@@ -49,6 +49,17 @@ function segments(path: string | undefined): string[] {
 /** Lo que algunas marcas de moda venden aparte de ropa (Lili Pink: perfumes, maquillaje, hogar). */
 const NOT_FASHION = /(belleza|perfum|splash|maquillaje|cuidado (facial|corporal)|hogar|decoraci|mascota)/i;
 
+/** Un segmento de categoría que es exactamente "Libros" (Panamericana: "/Libros/…", Jumbo: "/Libros Y Papelería/Libros/…"). */
+const BOOK_SEGMENT = /^libros?$/i;
+/** Lo que cuelga de "Libros" pero no es un libro: láminas, álbumes, periódicos, papelería. */
+const NOT_BOOK = /(coleccionable|l[aá]minas?|stickers?|[aá]lbum|revistas?|peri[oó]dicos?|papeler|agendas?|cuadernos?)/i;
+
+export function isBookPath(path: string | undefined): boolean {
+  const segs = segments(path).map((s) => s.trim());
+  const i = segs.findIndex((s) => BOOK_SEGMENT.test(s));
+  return i >= 0 && !segs.slice(i + 1).some((s) => NOT_BOOK.test(s));
+}
+
 export function classify(p: VtexProduct, store: StoreConfig): Category | null {
   if (store.wholeCatalog && store.categories.length === 1) return store.categories[0];
   if (store.categories.length === 1 && store.categories[0] === "ropa") {
@@ -60,7 +71,10 @@ export function classify(p: VtexProduct, store: StoreConfig): Category | null {
   const root = segs[0] ?? "";
 
   let found: Category | null = null;
-  if (TECH.test(leaf)) found = "tecnologia";
+  // Libros primero: "/Libros/Tecnología/…" es un libro, no un aparato.
+  if (isBookPath(p.categories?.[0])) found = "libros";
+  else if (segs.some((s) => BOOK_SEGMENT.test(s.trim()))) return null;
+  else if (TECH.test(leaf)) found = "tecnologia";
   else if (FASHION.test(leaf) || FASHION.test(root)) found = "ropa";
   else if (TECH_NAME.test(p.productName)) found = "tecnologia";
 
@@ -159,6 +173,8 @@ export interface VtexSearchOptions {
   count: number;
   /** p. ej. "OrderByBestDiscountDESC". Sin valor = relevancia. */
   orderBy?: string;
+  /** Ruta de categoría ("libros"): limita la búsqueda a esa sección de la tienda. */
+  path?: string;
   timeoutMs?: number;
 }
 
@@ -167,7 +183,8 @@ export async function fetchVtexProducts(store: StoreConfig, query: string, opts:
   const to = Math.min(Math.max(opts.count, 1), 50) - 1;
   // Sin término de búsqueda VTEX devuelve todo el catálogo (útil con O=OrderByBestDiscountDESC).
   const ft = query ? `ft=${encodeURIComponent(query)}&` : "";
-  let url = `https://${store.host}/api/catalog_system/pub/products/search?${ft}_from=0&_to=${to}`;
+  const path = opts.path ? `/${opts.path.split("/").map(encodeURIComponent).join("/")}` : "";
+  let url = `https://${store.host}/api/catalog_system/pub/products/search${path}?${ft}_from=0&_to=${to}`;
   if (opts.orderBy) url += `&O=${encodeURIComponent(opts.orderBy)}`;
 
   const res = await fetch(url, {

@@ -30,19 +30,24 @@ export interface StoreConfig {
    * (Garmin: "Relojes deportivos", "Ciclocomputadores"). Sin esto se clasifica producto por producto.
    */
   wholeCatalog?: boolean;
+  /**
+   * Ruta de categoría VTEX por sección (p. ej. libros → "libros"). La vitrina pide esa ruta ordenada
+   * por descuento en vez de recorrer búsquedas, y la búsqueda en esa sección se limita a ella.
+   */
+  catalogPaths?: Partial<Record<Category, string>>;
 }
 
 export const STORES: StoreConfig[] = [
   // Tecnología
   { kind: "vtex", id: "olimpica", name: "Olímpica", host: "www.olimpica.com", categories: ["tecnologia"], color: "#E30613", currency: "COP", pricesIncludeTax: true },
-  { kind: "vtex", id: "panamericana", name: "Panamericana", host: "www.panamericana.com.co", categories: ["tecnologia"], color: "#0057B8", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "panamericana", name: "Panamericana", host: "www.panamericana.com.co", categories: ["tecnologia", "libros"], catalogPaths: { libros: "libros" }, color: "#0057B8", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "challenger", name: "Challenger", host: "www.challenger.com.co", categories: ["tecnologia"], color: "#C8102E", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "garmin", name: "Garmin", host: "www.garmin.com.co", categories: ["tecnologia"], wholeCatalog: true, color: "#007CC3", currency: "COP", pricesIncludeTax: true },
   { kind: "vtex", id: "sony", name: "Sony Store", host: "store.sony.com.co", categories: ["tecnologia"], color: "#000000", currency: "COP", pricesIncludeTax: true },
   { kind: "shopify", id: "maccenter", name: "Mac Center", host: "mac-center.com", categories: ["tecnologia"], color: "#3A3A3C", currency: "COP", pricesIncludeTax: true },
   { kind: "shopify", id: "ishop", name: "iShop", host: "co.tiendasishop.com", categories: ["tecnologia"], color: "#0071E3", currency: "COP", pricesIncludeTax: true },
   { kind: "homecenter", id: "homecenter", name: "Homecenter", host: "www.homecenter.com.co", categories: ["tecnologia"], color: "#E4002B", currency: "COP", pricesIncludeTax: true },
-  { kind: "vtex", id: "jumbo", name: "Jumbo", host: "www.jumbocolombia.com", categories: ["tecnologia", "ropa"], color: "#00A651", currency: "COP", pricesIncludeTax: true },
+  { kind: "vtex", id: "jumbo", name: "Jumbo", host: "www.jumbocolombia.com", categories: ["tecnologia", "ropa", "libros"], catalogPaths: { libros: "libros-y-papeleria/libros" }, color: "#00A651", currency: "COP", pricesIncludeTax: true },
   // Tecnología y ropa (marketplace)
   { kind: "falabella", id: "falabella", name: "Falabella", host: "www.falabella.com.co", categories: ["tecnologia", "ropa"], color: "#4A7A00", currency: "COP", pricesIncludeTax: true },
   // Ropa

@@ -90,3 +90,7 @@ body {
 
 details > summary::-webkit-details-marker { display: none; }
 details > summary { list-style: none; }
+
+/* Fila deslizable sin barra visible (pestañas en móvil). */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

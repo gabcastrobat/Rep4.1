@@ -14,9 +14,11 @@ import { fetchVtexProducts, matchesQuery, matchesText, normalizeVtexProduct } fr
 export const DAILY_TAG = "ofertas-del-dia";
 
 /** Búsquedas con las que se arma la vitrina diaria. */
-export const FEATURED_QUERIES: Record<"tecnologia" | "ropa", string[]> = {
+export const FEATURED_QUERIES: Record<"tecnologia" | "ropa" | "libros", string[]> = {
   tecnologia: ["portatil", "celular", "televisor", "audifonos", "tablet", "smartwatch", "monitor", "consola"],
   ropa: ["camisa", "jean", "chaqueta", "vestido", "tenis", "blusa", "buzo", "pantalon"],
+  // Solo se usan en tiendas de libros sin `catalogPaths`.
+  libros: ["novela", "libro", "cuentos", "historia", "infantil", "autoayuda"],
 };
 
 /** Ejecuta tareas con un máximo de `limit` en paralelo. */
@@ -131,12 +133,13 @@ const getEpicDeals = unstable_cache(
 async function fetchJob(job: Job, usdCop: number): Promise<Deal[]> {
   const { store, query, mode } = job;
   const daily = mode === "daily";
+  const path = job.category === "todo" ? undefined : store.catalogPaths?.[job.category];
   switch (store.kind) {
     case "vtex": {
       const products = await fetchVtexProducts(
         store,
         query,
-        daily ? { count: query ? 12 : 40, orderBy: "OrderByBestDiscountDESC" } : { count: 24 },
+        daily ? { count: query ? 12 : path ? 50 : 40, orderBy: "OrderByBestDiscountDESC", path } : { count: 24, path },
       );
       return products
         .filter((p) => daily || matchesQuery(p, query))
@@ -214,7 +217,7 @@ async function searchLive(query: string, category: Category | "todo"): Promise<S
 }
 
 /** Cachea cada búsqueda 15 minutos para no golpear a las tiendas con cada tecla. */
-const searchCached = unstable_cache(searchLive, ["search-v11"], { revalidate: 60 * 15, tags: ["search"] });
+const searchCached = unstable_cache(searchLive, ["search-v12"], { revalidate: 60 * 15, tags: ["search"] });
 
 export function normalizeQuery(q: string): string {
   return q.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase().slice(0, 80);
@@ -227,7 +230,7 @@ export async function searchDeals(rawQuery: string, category: Category | "todo")
 /** Vitrina diaria: las búsquedas destacadas ordenadas por mayor descuento. */
 async function buildDailyDeals(): Promise<SearchResult> {
   const jobs: Job[] = [];
-  for (const category of ["tecnologia", "ropa"] as const) {
+  for (const category of ["tecnologia", "ropa", "libros"] as const) {
     for (const store of storesFor(category)) {
       // Una marca de ropa vende solo ropa: basta una consulta a todo su catálogo ordenado por descuento.
       // Shopify y las tiendas VTEX de catálogo completo (Garmin) igual: todo es de su categoría.
@@ -235,7 +238,8 @@ async function buildDailyDeals(): Promise<SearchResult> {
       const brandStore =
         store.kind === "shopify" ||
         (store.kind === "vtex" && store.categories.length === 1 && (store.categories[0] === "ropa" || !!store.wholeCatalog));
-      const queries = brandStore ? [""] : FEATURED_QUERIES[category];
+      // Con ruta de categoría (libros en Panamericana y Jumbo) basta una consulta a esa sección.
+      const queries = brandStore || store.catalogPaths?.[category] ? [""] : FEATURED_QUERIES[category];
       for (const query of queries) jobs.push({ store, query, category, mode: "daily" });
     }
   }
@@ -254,13 +258,13 @@ async function buildDailyDeals(): Promise<SearchResult> {
   return {
     query: "",
     category: "todo",
-    deals: [...top("tecnologia"), ...top("ropa"), ...games],
+    deals: [...top("tecnologia"), ...top("ropa"), ...top("libros"), ...games],
     sources,
     fetchedAt: new Date().toISOString(),
   };
 }
 
-export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v10"], {
+export const getDailyDeals = unstable_cache(buildDailyDeals, ["daily-deals-v11"], {
   revalidate: 60 * 60 * 24,
   tags: [DAILY_TAG],
 });

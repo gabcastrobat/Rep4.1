@@ -1,9 +1,9 @@
 import type { Gender } from "./gender";
 
-export type Category = "tecnologia" | "ropa" | "juegos";
+export type Category = "tecnologia" | "ropa" | "libros" | "juegos";
 
 /** Tipo de producto que importa para decidir la tarifa de IVA. */
-export type ProductType = "computador" | "celular" | "tablet" | "tecnologia" | "ropa" | "juego" | "suscripcion";
+export type ProductType = "computador" | "celular" | "tablet" | "tecnologia" | "ropa" | "libro" | "juego" | "suscripcion";
 
 export interface PriceBreakdown {
   /** Precio antes de IVA, en COP. */

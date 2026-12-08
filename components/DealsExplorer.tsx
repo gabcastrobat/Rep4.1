@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DealCard, DealCardSkeleton } from "./DealCard";
+import { BooksBanner, CategoryShowcase, GenderSplit, type CategoryPick } from "./CategoryShowcase";
 import { matchesGender, type Gender } from "@/lib/gender";
 import { outboundHref, outboundRel } from "@/lib/outbound";
 import { useAffiliateIds } from "./AffiliateContext";
@@ -16,13 +17,17 @@ const TABS: { id: Cat; label: string; emoji: string }[] = [
   { id: "todo", label: "Todo", emoji: "✦" },
   { id: "tecnologia", label: "Tecnología", emoji: "⌁" },
   { id: "ropa", label: "Ropa", emoji: "✂" },
+  { id: "libros", label: "Libros", emoji: "❦" },
   { id: "juegos", label: "Juegos", emoji: "▶" },
 ];
 
+const CATEGORY_PARAMS = new Set(["tecnologia", "ropa", "libros", "juegos"]);
+
 const SUGGESTIONS: Record<Cat, string[]> = {
-  todo: ["Portátil", "iPhone", "Audífonos", "Smart TV", "Jean", "Chaqueta", "GTA", "EA Sports FC"],
+  todo: ["Portátil", "iPhone", "Audífonos", "Smart TV", "Jean", "Chaqueta", "Novela", "GTA"],
   tecnologia: ["Portátil", "iPhone", "Samsung Galaxy", "Audífonos", "Smart TV", "Tablet", "PlayStation", "Smartwatch"],
   ropa: ["Jean", "Chaqueta", "Camisa", "Vestido", "Tenis", "Buzo", "Blusa", "Pantalón"],
+  libros: ["García Márquez", "Novela", "Harry Potter", "Infantil", "Manga", "Historia de Colombia", "Autoayuda", "Cocina"],
   juegos: ["EA Sports FC", "Call of Duty", "Grand Theft Auto", "Resident Evil", "Spider-Man", "Elden Ring", "Minecraft", "Hollow Knight"],
 };
 
@@ -34,12 +39,22 @@ const SORTS: { id: Sort; label: string }[] = [
   { id: "precio-desc", label: "Precio: mayor a menor" },
 ];
 
-const GENDERS: { id: Gender | "todos"; label: string }[] = [
-  { id: "todos", label: "Todo" },
-  { id: "mujer", label: "Mujer" },
-  { id: "hombre", label: "Hombre" },
-  { id: "ninos", label: "Niños" },
-];
+const GENDER_TITLES: Record<Gender | "todos", string> = {
+  todos: "Ropa con descuento, de todas las marcas",
+  mujer: "Moda mujer: lo más rebajado de hoy",
+  hombre: "Moda hombre: lo más rebajado de hoy",
+  ninos: "Ropa para niños con descuento",
+  unisex: "Ropa unisex con descuento",
+};
+
+function dailyTitle(category: Cat, gender: Gender | "todos"): string {
+  if (category === "ropa") return GENDER_TITLES[gender];
+  if (category === "libros") return "Libros en oferta, sin IVA";
+  if (category === "tecnologia") return "Tecnología con los mayores descuentos";
+  if (category === "juegos") return "Juegos en oferta (y gratis) hoy";
+  return "Las ofertas más fuertes de hoy";
+}
+
 const GENDER_PARAMS = new Set(["mujer", "hombre", "ninos"]);
 
 const PAGE = 24;
@@ -84,7 +99,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
     const params = new URLSearchParams(window.location.search);
     const q = params.get("q") ?? "";
     const cat = params.get("cat");
-    if (cat === "tecnologia" || cat === "ropa" || cat === "juegos") setCategory(cat);
+    if (cat && CATEGORY_PARAMS.has(cat)) setCategory(cat as Category);
     const g = params.get("g");
     if (cat === "ropa" && g && GENDER_PARAMS.has(g)) setGender(g as Gender);
     if (q) {
@@ -165,10 +180,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
     return sortDeals(list, sort);
   }, [source, category, stores, onlyDiscount, sort, gender]);
 
-  const genderCounts = useMemo(() => {
-    const ropa = (source?.deals ?? []).filter((d) => d.category === "ropa");
-    return Object.fromEntries(GENDERS.map((g) => [g.id, ropa.filter((d) => matchesGender(d.gender, g.id)).length]));
-  }, [source]);
+  const ropaDeals = useMemo(() => (source?.deals ?? []).filter((d) => d.category === "ropa"), [source]);
 
   const counts = useMemo(() => {
     const all = source?.deals ?? [];
@@ -176,6 +188,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
       todo: all.length,
       tecnologia: all.filter((d) => d.category === "tecnologia").length,
       ropa: all.filter((d) => d.category === "ropa").length,
+      libros: all.filter((d) => d.category === "libros").length,
       juegos: all.filter((d) => d.category === "juegos").length,
     };
   }, [source]);
@@ -183,6 +196,13 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
   const okSources = source?.sources.filter((s) => s.ok) ?? [];
   const failedSources = source?.sources.filter((s) => !s.ok) ?? [];
   const bestSaving = deals.reduce<Deal | null>((best, d) => (!best || d.savings > best.savings ? d : best), null);
+
+  function pickSection({ category: c, gender: g }: CategoryPick) {
+    setCategory(c);
+    setStores(new Set());
+    setGender(g ?? "todos");
+    requestAnimationFrame(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
 
   function toggleStore(id: string) {
     setStores((prev) => {
@@ -252,6 +272,15 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
         </div>
       </section>
 
+      {/* Vitrina por secciones */}
+      {!query && daily ? (
+        <CategoryShowcase
+          deals={daily.deals}
+          active={category === "todo" ? null : { category, gender: category === "ropa" && gender !== "todos" ? gender : undefined }}
+          onPick={pickSection}
+        />
+      ) : null}
+
       {/* Resultados */}
       <section ref={resultsRef} className="mt-12 scroll-mt-6" aria-live="polite">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -265,7 +294,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
                   Resultados para <span className="bg-lime px-1.5 text-[#12150f]">“{query}”</span>
                 </>
               ) : (
-                "Las ofertas más fuertes de hoy"
+                dailyTitle(category, gender)
               )}
             </h2>
             {source ? (
@@ -315,7 +344,11 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
         </div>
 
         {/* Categorías */}
-        <div className="mt-6 grid grid-cols-4 gap-1.5 sm:flex sm:gap-2" role="tablist" aria-label="Categoría">
+        <div
+          className="no-scrollbar -mx-4 mt-6 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:px-0"
+          role="tablist"
+          aria-label="Categoría"
+        >
           {TABS.map((t) => {
             const active = category === t.id;
             return (
@@ -328,7 +361,7 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
                   setStores(new Set());
                   setGender("todos");
                 }}
-                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-2 py-2 text-[13px] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
+                className={`flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-semibold transition sm:gap-2 sm:px-4 sm:text-sm ${
                   active ? "bg-ink text-bg" : "border border-line bg-surface text-ink hover:border-ink/40"
                 }`}
               >
@@ -344,33 +377,11 @@ export function DealsExplorer({ daily: initialDaily, dailyError: initialDailyErr
           })}
         </div>
 
-        {/* Género (solo ropa) */}
-        {category === "ropa" ? (
-          <div
-            className="mt-3 inline-flex w-full rounded-full border border-line bg-surface p-1 sm:w-auto"
-            role="radiogroup"
-            aria-label="Para quién"
-          >
-            {GENDERS.map((g) => {
-              const active = gender === g.id;
-              return (
-                <button
-                  key={g.id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => setGender(g.id)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-semibold transition sm:flex-none sm:px-4 ${
-                    active ? "bg-lime text-[#12150f]" : "text-muted hover:text-ink"
-                  }`}
-                >
-                  {g.label}
-                  {source ? <span className="tabular hidden text-xs opacity-70 sm:inline">{genderCounts[g.id]}</span> : null}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
+        {/* Ropa por género: Mujer / Hombre */}
+        {category === "ropa" ? <GenderSplit deals={ropaDeals} gender={gender} onChange={setGender} /> : null}
+
+        {/* Libros: el gancho del IVA */}
+        {category === "libros" ? <BooksBanner storeNames={availableStores.map((s) => s.name)} /> : null}
 
         {/* Tiendas */}
         <div className="mt-3 flex flex-wrap gap-2" aria-label="Filtrar por tienda">
