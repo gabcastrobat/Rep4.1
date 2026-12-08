@@ -76,6 +76,8 @@ export const STORES: StoreConfig[] = [
   { kind: "shopify", id: "merrell", name: "Merrell", host: "www.merrell.com.co", brand: "Merrell", categories: ["ropa"], color: "#3D3D3D", currency: "COP", pricesIncludeTax: true },
   { kind: "shopify", id: "columbia", name: "Columbia", host: "www.columbia.com.co", brand: "Columbia", categories: ["ropa"], color: "#1F5C99", currency: "COP", pricesIncludeTax: true },
   { kind: "shopify", id: "babyfresh", name: "Baby Fresh", host: "www.babyfresh.co", categories: ["ropa"], defaultGender: "ninos", color: "#4CB5AE", currency: "COP", pricesIncludeTax: true },
+  // Libros
+  { kind: "vtex", id: "librerianacional", name: "Librería Nacional", host: "www.librerianacional.com", categories: ["libros"], catalogPaths: { libros: "libros" }, color: "#B3121D", currency: "COP", pricesIncludeTax: true },
   // Juegos digitales
   { kind: "steam", id: "steam", name: "Steam", host: "store.steampowered.com", categories: ["juegos"], color: "#1B2838", currency: "COP", pricesIncludeTax: true },
   { kind: "playstation", id: "playstation", name: "PlayStation", host: "store.playstation.com", categories: ["juegos"], color: "#0070D1", currency: "USD", pricesIncludeTax: false },

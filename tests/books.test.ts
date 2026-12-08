@@ -55,3 +55,18 @@ describe("libros", () => {
     expect(d.gender).toBeUndefined();
   });
 });
+
+describe("Librería Nacional", () => {
+  const ln = STORES.find((s) => s.id === "librerianacional")!;
+
+  it("es una librería VTEX con su sección de libros", () => {
+    expect(ln.kind).toBe("vtex");
+    expect(ln.categories).toEqual(["libros"]);
+    expect(ln.catalogPaths?.libros).toBe("libros");
+  });
+
+  it("clasifica sus libros y deja por fuera los bonos", () => {
+    expect(classify({ ...base, productName: "Vigilar y castigar", categories: ["/Libros/No Ficción/Filosofía/"] }, ln)).toBe("libros");
+    expect(classify({ ...base, productName: "Bono de regalo", categories: ["/Bonos/"] }, ln)).toBeNull();
+  });
+});

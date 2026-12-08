@@ -70,7 +70,7 @@ export default async function Home() {
               IVA.
             </Rule>
             <Rule title="Libros exentos">
-              Los libros no pagan IVA (art. 478 E.T.): el precio de Panamericana o Jumbo es todo producto.
+              Los libros no pagan IVA (art. 478 E.T.): el precio de la librería es todo producto.
             </Rule>
             <Rule title="Celulares y tabletas excluidos">
               Hasta {TAX_RULES.mobileCapUvt} UVT ({formatCop(mobileCap())}) no pagan IVA. Por encima, {ivaPct} %.
