@@ -52,7 +52,12 @@ Todo botón que lleva a una tienda o a un servicio de suscripción apunta a `/ap
 
 ## Carrito
 
-Botón verde en cada tarjeta y carrito en el encabezado. Se guarda en el navegador (`localStorage`): no hay cuentas ni datos personales en el servidor, y pilas. nunca cobra.
+Botón verde en cada tarjeta y carrito en el encabezado. Se guarda en el navegador (`localStorage`) y, si la persona entró con Google, también en su cuenta (Neon), así que lo ve en el celular y en el computador.
+
+Hay dos formas de pagar:
+
+- **Pagar todo en pilas.** (tiendas Shopify y VTEX en pesos): un solo pago con Wompi por los productos de varias tiendas + la comisión de pilas. Ver [Pagar en pilas.](#pagar-en-pilas-login-neon-y-wompi).
+- **Directo en cada tienda**, como antes:
 
 - **Tiendas Shopify** (Gef, Punto Blanco, Agua Bendita, Dulzamara, Mussi, Hush Puppies, Merrell, Columbia, Baby Fresh, Mac Center, iShop): en el carrito se elige talla o color (lo lee `/api/variants` de `/products/<handle>.js` de la tienda) y el botón **Pagar en …** abre el checkout de la tienda con todo cargado, vía *cart permalink* (`https://tienda/cart/VARIANTE:CANTIDAD,…`).
 - **Las demás tiendas** (VTEX, Falabella, Homecenter, juegos): el carrito suma y compara, y cada producto lleva a su página.
@@ -60,7 +65,45 @@ Botón verde en cada tarjeta y carrito en el encabezado. Se guarda en el navegad
 
 La lógica está en `lib/cart.ts` (probada en `tests/cart.test.ts`); la interfaz en `components/CartContext.tsx` y `components/CartDrawer.tsx`.
 
-## Cómo gana plata pilas.: afiliados en el checkout
+## Pagar en pilas.: login, Neon y Wompi
+
+Modelo de **reventa**: el cliente le paga a pilas. el precio de cada tienda (con IVA, leído en vivo) más una comisión de servicio (3 % por defecto), y pilas. compra cada producto en su tienda a nombre del cliente.
+
+**Cómo funciona un pago**
+
+1. En el carrito, el cliente elige talla en cada producto (Shopify: `/products/<handle>.js`; VTEX: `/api/catalog_system/pub/products/search/<slug>/p`) y toca **Pagar todo en pilas.** Si no ha entrado, pasa por `/entrar` (Google).
+2. `/checkout` pide los datos de envío y cotiza en vivo (`POST /api/checkout/quote`). El servidor **no confía en el precio del navegador**: vuelve a leer cada producto en su tienda.
+3. `POST /api/checkout` vuelve a cotizar; si el total cambió o algo se agotó responde 409 y el cliente ve el total nuevo. Si todo cuadra, guarda el pedido `PENDING` en Neon y manda al cliente al Web Checkout de Wompi, con el monto firmado (firma de integridad SHA256).
+4. Wompi avisa a `POST /api/wompi/events` (se verifica el checksum con el secreto de eventos y que el monto sea exactamente el total del pedido). Al volver, `/pedidos/<referencia>?id=<transacción>` también consulta la transacción en Wompi, por si el aviso tarda.
+5. Pagado: los productos salen del carrito y el pedido aparece en **`/admin/pedidos`** (solo correos de `ADMIN_EMAILS`) con el enlace a cada producto, el SKU, la talla y la dirección. Ahí compras en cada tienda y lo marcas como comprado → enviado → entregado. El cliente lo sigue en `/pedidos`.
+
+Sin estas variables el sitio sigue igual que antes (carrito y pago directo en cada tienda); el login y el pago en pilas. aparecen solos cuando están configuradas.
+
+**Configurarlo en Vercel**
+
+1. **Neon**: en el proyecto de Vercel → **Storage → Create Database → Neon**, conéctala al proyecto. Eso crea `DATABASE_URL`. Las tablas (`users`, `carts`, `orders`, `order_items`) se crean solas en el primer uso.
+2. **Google**: en Google Cloud Console → *APIs y servicios* → *Pantalla de consentimiento de OAuth* (tipo externo) y luego *Credenciales → Crear ID de cliente de OAuth → Aplicación web*. URI de redirección autorizada: `https://<tu-dominio>/api/auth/callback/google` (y `http://localhost:3000/api/auth/callback/google` para desarrollo). Copia el ID y el secreto a `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET`.
+3. **`AUTH_SECRET`**: un texto aleatorio largo (`openssl rand -base64 33`).
+4. **Wompi** (Dashboard de comercios → *Desarrolladores*): `WOMPI_PUBLIC_KEY` (`pub_test_…`), `WOMPI_INTEGRITY_SECRET` (`test_integrity_…`) y `WOMPI_EVENTS_SECRET` (`test_events_…`). En el mismo dashboard pon como **URL de eventos** `https://<tu-dominio>/api/wompi/events`. Con llaves `test` no se cobra plata real: tarjeta **4242 4242 4242 4242** (aprobada) o **4111 1111 1111 1111** (rechazada), cualquier fecha futura, CVC de 3 dígitos.
+5. **`ADMIN_EMAILS`**: tu correo de Google (varios, separados por coma) para entrar a `/admin/pedidos`.
+6. Opcional: **`COMMISSION_RATE`** (p. ej. `0.05` = 5 %; tope 20 %).
+7. Redeploy.
+
+Para pasar a **dinero real** cambia las tres llaves de Wompi por las `prod_` (el sitio detecta el ambiente por el prefijo de la llave pública) y actualiza la URL de eventos de producción.
+
+**Antes de cobrar en serio (no está verificado aquí, confírmalo con un contador o abogado):**
+
+- El **envío no está incluido** en el cobro: si una tienda lo cobra, hay que avisar al cliente y cobrarlo aparte, o subir la comisión para cubrirlo.
+- **Facturación e impuestos**: al revender, pilas. factura la venta y la comisión es un servicio que probablemente lleva IVA. Revisa con un contador la facturación electrónica ante la DIAN y si el 3 % debe mostrarse con IVA.
+- **Derechos del consumidor**: garantías, devoluciones y derecho de retracto en ventas a distancia (Estatuto del Consumidor) quedan a cargo de quien vende, o sea pilas.
+- Revisa que los **términos de Wompi** y de cada tienda permitan comprar a nombre de terceros y revender.
+
+## Cómo gana plata pilas.
+
+1. **Comisión por pagar en pilas.**: `COMMISSION_RATE` (3 % por defecto) sobre los productos de cada pedido pagado. Se ve como "Servicio pilas." en el carrito, el checkout y el pedido, y el panel `/admin/pedidos` suma la comisión ganada.
+2. **Afiliados en el checkout directo**, abajo.
+
+### Afiliados en el checkout
 
 El carrito convierte cada compra en una venta atribuible. Con tiendas Shopify la forma más directa es un **código de descuento de afiliado**: la marca te da un código (por su programa propio o por Shopify Collabs), lo pones en `AFFILIATES` como parámetro `discount`, y el permalink del carrito lo aplica solo en el checkout. La tienda ve tu código en cada pedido y te paga la comisión acordada; quien compra recibe el descuento.
 
@@ -103,6 +146,8 @@ Mercado Libre no está integrado: su API de búsqueda sigue respondiendo 403 (di
 npm install
 npm run dev        # http://localhost:3000
 npm test           # pruebas de impuestos y normalización
+# Pedidos contra un Postgres desechable (borra sus tablas):
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/pilas_test npx vitest run tests/orders.db.test.ts
 npm run typecheck
 ```
 
@@ -115,6 +160,12 @@ app/
   api/deals/route.ts       Vitrina del día    → GET /api/deals
   api/cron/refresh/route.ts  Regenera la vitrina (protegido con CRON_SECRET)
   api/go/route.ts          Registra el clic y redirige a la tienda → GET /api/go?u=<url>&from=tarjeta
+  api/variants/route.ts    Tallas, stock y precio en vivo → GET /api/variants?store=gef&url=<url del producto>
+  api/auth/[...nextauth]   Login con Google (Auth.js)
+  api/cart/route.ts        Carrito guardado en la cuenta (GET/PUT)
+  api/checkout/            Cotización en vivo y creación del cobro en Wompi
+  api/wompi/events/        Avisos de Wompi (checksum verificado)
+  entrar/, checkout/, pedidos/, admin/pedidos/   Login, pago, pedidos del cliente y panel
 components/                DealsExplorer (búsqueda, filtros), DealCard, ThemeToggle
 lib/
   stores.ts                Tiendas configuradas
@@ -133,6 +184,13 @@ lib/
   outbound.ts              Lista de destinos permitidos y enlaces /api/go (también corre en el navegador)
   affiliates.ts            Programas de afiliados desde AFFILIATES y aviso de cada página (solo servidor)
   clicks.ts                Registro de clics (log + evento de Vercel Analytics)
+  cart.ts                  Carrito (también corre en el navegador)
+  variants.ts              Tallas y precio en vivo de Shopify y VTEX
+  auth.ts                  Auth.js con Google; sesión en cookie firmada
+  db.ts, users.ts          Neon (Postgres): esquema automático, usuarios y carrito guardado
+  pricing.ts, checkout.ts  Comisión, cotización en vivo y validación del envío
+  wompi.ts                 Firma de integridad, URL del Web Checkout y verificación de eventos
+  orders.ts                Pedidos y su estado de pago y compra
 tests/                     Vitest
 ```
 

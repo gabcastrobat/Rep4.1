@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import {
   CART_STORAGE_KEY,
   addItem,
@@ -14,6 +14,7 @@ import {
   type CartVariant,
 } from "@/lib/cart";
 import type { Deal } from "@/lib/types";
+import { useAccount } from "./AccountContext";
 import { CartDrawer } from "./CartDrawer";
 
 interface CartApi {
@@ -24,6 +25,8 @@ interface CartApi {
   add: (deal: Deal) => void;
   has: (id: string) => boolean;
   remove: (id: string) => void;
+  /** Saca varios productos a la vez (los que ya se pagaron). */
+  removeMany: (ids: string[]) => void;
   setQty: (id: string, qty: number) => void;
   setVariant: (id: string, v: CartVariant) => void;
   clear: () => void;
@@ -31,18 +34,35 @@ interface CartApi {
 
 const CartContext = createContext<CartApi | null>(null);
 
-/** Carrito guardado en el navegador (localStorage): no hay cuentas ni datos personales en el servidor. */
+/** Une el carrito guardado en la cuenta con el de este navegador: lo de la cuenta primero, sin repetir. */
+function mergeCarts(server: CartItem[], local: CartItem[]): CartItem[] {
+  const ids = new Set(server.map((x) => x.id));
+  return [...server, ...local.filter((x) => !ids.has(x.id))];
+}
+
+/**
+ * Carrito guardado en el navegador (localStorage). Con sesión iniciada también se guarda en la cuenta (Neon),
+ * así que sigue ahí en el celular o en otro computador.
+ */
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const { user } = useAccount();
+  const userId = user?.id;
+  /** Usuario cuyo carrito ya se trajo del servidor; desde ahí cada cambio se guarda en la cuenta. */
+  const [syncedFor, setSyncedFor] = useState<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  /** Productos ya pagados en esta visita: no vuelven aunque sigan en localStorage o en la cuenta. */
+  const paid = useRef(new Set<string>());
+  const withoutPaid = (xs: CartItem[]) => (paid.current.size ? xs.filter((x) => !paid.current.has(x.id)) : xs);
 
   useEffect(() => {
-    setItems(parseCart(localStorage.getItem(CART_STORAGE_KEY)));
+    setItems(withoutPaid(parseCart(localStorage.getItem(CART_STORAGE_KEY))));
     setLoaded(true);
     // Mantiene el carrito igual en todas las pestañas abiertas.
     const onStorage = (e: StorageEvent) => {
-      if (e.key === CART_STORAGE_KEY) setItems(parseCart(e.newValue));
+      if (e.key === CART_STORAGE_KEY) setItems(withoutPaid(parseCart(e.newValue)));
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -56,6 +76,38 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       // Modo privado o almacenamiento lleno: el carrito vive solo en esta pestaña.
     }
   }, [items, loaded]);
+
+  // Al entrar: trae el carrito de la cuenta y lo une con el de este navegador.
+  useEffect(() => {
+    if (!loaded || !userId || syncedFor === userId) return;
+    let alive = true;
+    fetch("/api/cart", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { items?: unknown } | null) => {
+        if (!alive || !data) return;
+        setItems((local) => withoutPaid(mergeCarts(parseCart(JSON.stringify(data.items ?? [])), local)));
+        setSyncedFor(userId);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [loaded, userId, syncedFor]);
+
+  // Guarda en la cuenta (agrupando cambios seguidos).
+  useEffect(() => {
+    if (!userId || syncedFor !== userId) return;
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      fetch("/api/cart", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ items }),
+        keepalive: true,
+      }).catch(() => {});
+    }, 700);
+    return () => clearTimeout(saveTimer.current);
+  }, [items, userId, syncedFor]);
 
   const add = useCallback((deal: Deal) => {
     setItems((prev) => addItem(prev, itemFromDeal(deal)));
@@ -71,6 +123,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       add,
       has: (id) => items.some((x) => x.id === id),
       remove: (id) => setItems((prev) => removeItem(prev, id)),
+      removeMany: (ids) => {
+        ids.forEach((id) => paid.current.add(id));
+        setItems((prev) => withoutPaid(prev));
+      },
       setQty: (id, qty) => setItems((prev) => setQtyIn(prev, id, qty)),
       setVariant: (id, v) => setItems((prev) => setVariantIn(prev, id, v)),
       clear: () => setItems([]),
