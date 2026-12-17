@@ -1,6 +1,7 @@
 import type { NextRequest } from "next/server";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { DAILY_TAG, getDailyDeals } from "@/lib/deals";
+import { pruneRateLimits } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -18,6 +19,8 @@ async function handler(request: NextRequest) {
   // Expira la vitrina de ayer y la reconstruye ya mismo, así el primer visitante no espera.
   revalidateTag(DAILY_TAG, { expire: 0 });
   revalidateTag("fx", { expire: 0 });
+  // Contadores del límite de peticiones de ayer: ya no sirven.
+  const pruned = await pruneRateLimits().catch(() => 0);
   try {
     const result = await getDailyDeals();
     revalidatePath("/");
@@ -26,6 +29,7 @@ async function handler(request: NextRequest) {
       deals: result.deals.length,
       sources: result.sources,
       fetchedAt: result.fetchedAt,
+      rateLimitsPruned: pruned,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Error";

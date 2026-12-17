@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { after } from "next/server";
 import { AutoRefresh, ClearPaidItems } from "@/components/OrderClient";
 import { OrderItems, OrderTotals, StatusPills } from "@/components/OrderParts";
 import { SiteHeader } from "@/components/SiteHeader";
 import { currentUser } from "@/lib/auth";
 import { hasDatabase } from "@/lib/db";
+import { emailConfigured, notifyOrderPaid } from "@/lib/email";
 import { formatDateTime } from "@/lib/format";
 import { applyTransaction, getOrder } from "@/lib/orders";
 import { fetchTransaction, wompiConfig } from "@/lib/wompi";
@@ -13,7 +15,7 @@ import { fetchTransaction, wompiConfig } from "@/lib/wompi";
 export const metadata: Metadata = { title: "Tu pedido · pilas." };
 
 const HEADLINE = {
-  APPROVED: ["¡Listo, pagaste!", "Ahora hacemos el pedido en cada tienda a tu nombre y te avisamos al correo."],
+  APPROVED: ["¡Listo, pagaste!", "Ahora hacemos el pedido en cada tienda a tu nombre."],
   PENDING: ["Esperando la confirmación…", "Wompi está confirmando tu pago. Esta página se actualiza sola."],
   DECLINED: ["El pago no pasó", "No se cobró nada. Puedes intentarlo otra vez desde el carrito."],
   VOIDED: ["Pago anulado", "No se cobró nada. Puedes intentarlo otra vez desde el carrito."],
@@ -37,12 +39,17 @@ export default async function PedidoPage({
   const txId = typeof sp.id === "string" ? sp.id : undefined;
   if (wompi && txId) {
     const tx = await fetchTransaction(wompi, txId).catch(() => null);
-    if (tx?.reference === reference) await applyTransaction(tx);
+    if (tx?.reference === reference) {
+      const result = await applyTransaction(tx);
+      if (result.ok && result.changed && result.status === "APPROVED") after(() => notifyOrderPaid(reference));
+    }
   }
 
   const order = await getOrder(reference, user.id);
   if (!order) notFound();
-  const [title, subtitle] = HEADLINE[order.status];
+  const [title, base] = HEADLINE[order.status];
+  // Solo se promete el correo si de verdad sale (RESEND_API_KEY y EMAIL_FROM configurados).
+  const subtitle = order.status === "APPROVED" && emailConfigured() ? `${base} Te avisamos al correo cada paso.` : base;
 
   return (
     <div className="relative z-10">

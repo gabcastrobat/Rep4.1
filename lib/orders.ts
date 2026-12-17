@@ -40,15 +40,25 @@ export interface Order {
   paymentMethod?: string;
   fulfillment: Fulfillment;
   createdAt: string;
+  /** Cuándo aceptó los términos y qué versión (pedidos anteriores a la casilla: sin dato). */
+  termsAcceptedAt?: string;
+  termsVersion?: string;
   items: OrderItem[];
 }
 
-export async function createOrder(userId: string, reference: string, quote: Quote, shipping: Shipping): Promise<string> {
+export async function createOrder(
+  userId: string,
+  reference: string,
+  quote: Quote,
+  shipping: Shipping,
+  /** Versión de los términos que aceptó el cliente (`LEGAL_VERSION`). */
+  termsVersion: string | null = null,
+): Promise<string> {
   return transaction(async (c) => {
     const { rows } = await c.query<{ id: string }>(
-      `INSERT INTO orders (reference, user_id, subtotal_cop, commission_rate, commission_cop, total_cop, shipping)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb) RETURNING id`,
-      [reference, userId, quote.subtotal, quote.commissionRate, quote.commission, quote.total, JSON.stringify(shipping)],
+      `INSERT INTO orders (reference, user_id, subtotal_cop, commission_rate, commission_cop, total_cop, shipping, terms_accepted_at, terms_version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, CASE WHEN $8::text IS NULL THEN NULL ELSE now() END, $8) RETURNING id`,
+      [reference, userId, quote.subtotal, quote.commissionRate, quote.commission, quote.total, JSON.stringify(shipping), termsVersion],
     );
     const orderId = rows[0].id;
     for (const l of quote.lines) {
@@ -123,6 +133,8 @@ interface OrderRow {
   payment_method: string | null;
   fulfillment: Fulfillment;
   created_at: Date;
+  terms_accepted_at: Date | null;
+  terms_version: string | null;
 }
 
 interface ItemRow {
@@ -157,6 +169,8 @@ async function withItems(rows: OrderRow[]): Promise<Order[]> {
     paymentMethod: r.payment_method ?? undefined,
     fulfillment: r.fulfillment,
     createdAt: r.created_at.toISOString(),
+    termsAcceptedAt: r.terms_accepted_at?.toISOString(),
+    termsVersion: r.terms_version ?? undefined,
     items: items
       .filter((i) => i.order_id === r.id)
       .map((i) => ({
@@ -202,10 +216,11 @@ export async function listAllOrders(opts: { onlyPaid?: boolean; limit?: number }
   return withItems(rows);
 }
 
+/** Cambia el estado de compra/envío. `true` solo si de verdad cambió (así no se repite el correo al cliente). */
 export async function setFulfillment(reference: string, fulfillment: Fulfillment): Promise<boolean> {
   await ensureSchema();
   const { rowCount } = await db().query(
-    "UPDATE orders SET fulfillment = $2, updated_at = now() WHERE reference = $1 AND status = 'APPROVED'",
+    "UPDATE orders SET fulfillment = $2, updated_at = now() WHERE reference = $1 AND status = 'APPROVED' AND fulfillment <> $2",
     [reference, fulfillment],
   );
   return (rowCount ?? 0) > 0;

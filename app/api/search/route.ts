@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { searchDeals } from "@/lib/deals";
+import { clientIp, rateLimit, RULES, tooManyRequests } from "@/lib/rate-limit";
 import type { Category } from "@/lib/types";
 
 export const maxDuration = 30;
@@ -14,6 +15,10 @@ export async function GET(request: NextRequest) {
   if (q.length < 2) {
     return Response.json({ error: "Escribe al menos 2 letras." }, { status: 400 });
   }
+
+  // Lo que ya está en la caché de Vercel ni llega aquí: el límite solo cuenta búsquedas que van a las tiendas.
+  const limited = await rateLimit(RULES.search, clientIp(request.headers));
+  if (!limited.ok) return tooManyRequests(limited);
 
   try {
     const result = await searchDeals(q, category);

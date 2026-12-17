@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { authConfigured, currentUser, safeNext, signIn } from "@/lib/auth";
@@ -55,7 +56,17 @@ export default async function EntrarPage({ searchParams }: { searchParams: Promi
               tienda.
             </p>
           )}
-          <p className="mt-4 text-[11px] text-muted">Solo usamos tu nombre y correo de Google para tus pedidos.</p>
+          <p className="mt-4 text-[11px] text-muted">
+            Solo usamos tu nombre y correo de Google para tu cuenta y tus pedidos. Al entrar aceptas los{" "}
+            <Link href="/terminos" className="underline hover:text-ink">
+              términos
+            </Link>{" "}
+            y la{" "}
+            <Link href="/privacidad" className="underline hover:text-ink">
+              política de datos
+            </Link>
+            .
+          </p>
         </div>
       </main>
     </div>

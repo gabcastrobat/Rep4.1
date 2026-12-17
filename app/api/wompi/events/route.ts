@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { hasDatabase } from "@/lib/db";
+import { notifyOrderPaid } from "@/lib/email";
 import { applyTransaction } from "@/lib/orders";
 import { parseTransaction, verifyEvent, wompiConfig } from "@/lib/wompi";
 
@@ -21,5 +23,7 @@ export async function POST(request: Request) {
 
   const result = await applyTransaction(tx);
   if (!result.ok) console.warn(`[wompi] ${tx.reference} (${tx.id}): ${result.reason}`);
+  // Solo la transición a APPROVED (una vez por pedido: el pedido se bloquea con FOR UPDATE) manda correo.
+  if (result.ok && result.changed && result.status === "APPROVED") after(() => notifyOrderPaid(tx.reference));
   return Response.json({ ok: true, result: result.ok ? result.status : result.reason });
 }

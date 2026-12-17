@@ -1,0 +1,203 @@
+import { formatCop } from "./format";
+import { FULFILLMENT_LABEL, type Fulfillment } from "./order-status";
+import { getOrder, type Order } from "./orders";
+
+/**
+ * Correos de pedidos con Resend (https://resend.com), sin SDK: un POST a su API.
+ * Variables en Vercel:
+ * - RESEND_API_KEY: la llave de la API (`re_…`).
+ * - EMAIL_FROM: remitente de un dominio verificado en Resend, p. ej. `pilas. <pedidos@tudominio.co>`.
+ * - SITE_URL (opcional): dominio público para los enlaces del correo, p. ej. `https://pilas.co`.
+ *
+ * Sin estas variables no se manda nada y el sitio sigue igual (la página del pedido no promete correo).
+ * Un correo que falla nunca rompe el pago: se registra en el log y ya.
+ */
+
+export interface EmailConfig {
+  apiKey: string;
+  from: string;
+}
+
+export function emailConfig(): EmailConfig | null {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  const from = process.env.EMAIL_FROM?.trim();
+  return apiKey && from ? { apiKey, from } : null;
+}
+
+export function emailConfigured(): boolean {
+  return emailConfig() !== null;
+}
+
+export interface EmailMessage {
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+  /** Misma clave = mismo correo: Resend no lo manda dos veces en 24 h (aviso de Wompi repetido, doble clic). */
+  idempotencyKey: string;
+}
+
+/** Manda un correo. Devuelve `false` (sin lanzar) si no está configurado o falla. */
+export async function sendEmail(msg: EmailMessage, cfg = emailConfig()): Promise<boolean> {
+  if (!cfg || !msg.to.length) return false;
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${cfg.apiKey}`,
+        "content-type": "application/json",
+        "idempotency-key": msg.idempotencyKey,
+      },
+      body: JSON.stringify({ from: cfg.from, to: msg.to, subject: msg.subject, html: msg.html, text: msg.text }),
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      console.warn(`[email] Resend respondió HTTP ${res.status} para "${msg.subject}": ${(await res.text()).slice(0, 300)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.warn(`[email] no se pudo mandar "${msg.subject}":`, err instanceof Error ? err.message : err);
+    return false;
+  }
+}
+
+/** Los títulos vienen de las tiendas y los datos de envío del cliente: todo se escapa antes de ir al HTML. */
+export function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+
+export function siteUrl(): string {
+  const raw = process.env.SITE_URL?.trim() || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "");
+  return raw.replace(/\/+$/, "");
+}
+
+function adminEmails(): string[] {
+  return (process.env.ADMIN_EMAILS ?? "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function itemsHtml(order: Order): string {
+  const rows = order.items
+    .map(
+      (i) =>
+        `<tr><td style="padding:6px 0">${escapeHtml(i.title)}${i.variantTitle ? ` <span style="color:#666">(${escapeHtml(i.variantTitle)})</span>` : ""} × ${i.qty}</td>` +
+        `<td style="padding:6px 0;text-align:right;white-space:nowrap">${formatCop(i.unitPrice * i.qty)}</td></tr>`,
+    )
+    .join("");
+  return (
+    `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows}` +
+    `<tr><td style="padding:6px 0;color:#666">Servicio pilas.</td><td style="padding:6px 0;text-align:right">${formatCop(order.commission)}</td></tr>` +
+    `<tr><td style="padding:8px 0;font-weight:bold;border-top:1px solid #ddd">Total pagado</td>` +
+    `<td style="padding:8px 0;text-align:right;font-weight:bold;border-top:1px solid #ddd">${formatCop(order.total)}</td></tr></table>`
+  );
+}
+
+function itemsText(order: Order): string {
+  return [
+    ...order.items.map((i) => `- ${i.title}${i.variantTitle ? ` (${i.variantTitle})` : ""} × ${i.qty}: ${formatCop(i.unitPrice * i.qty)}`),
+    `Servicio pilas.: ${formatCop(order.commission)}`,
+    `Total pagado: ${formatCop(order.total)}`,
+  ].join("\n");
+}
+
+function layout(title: string, body: string): string {
+  return (
+    `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#12150f">` +
+    `<p style="font-size:22px;font-weight:bold;margin:0 0 16px">pilas<span style="color:#7cb518">.</span></p>` +
+    `<h1 style="font-size:20px;margin:0 0 12px">${escapeHtml(title)}</h1>${body}` +
+    `<p style="font-size:12px;color:#888;margin-top:24px">Recibes este correo por un pedido que hiciste en pilas.</p></div>`
+  );
+}
+
+const orderLink = (order: Order) => (siteUrl() ? `${siteUrl()}/pedidos/${order.reference}` : "");
+
+/** Correo al cliente: pago aprobado. */
+export function paidCustomerEmail(order: Order): EmailMessage | null {
+  if (!order.userEmail) return null;
+  const link = orderLink(order);
+  const name = order.shipping.fullName.split(" ")[0] ?? "";
+  return {
+    to: [order.userEmail],
+    subject: `Pagaste tu pedido ${order.reference}`,
+    idempotencyKey: `pedido-pagado/${order.reference}`,
+    html: layout(
+      `¡Listo${name ? `, ${name}` : ""}! Recibimos tu pago`,
+      `<p>Ahora hacemos el pedido en cada tienda a tu nombre. Te escribimos de nuevo cuando lo compremos y cuando vaya en camino.</p>` +
+        itemsHtml(order) +
+        `<p style="font-size:14px">Envío a: ${escapeHtml(order.shipping.address)}, ${escapeHtml(order.shipping.city)}, ${escapeHtml(order.shipping.region)}</p>` +
+        (link ? `<p><a href="${escapeHtml(link)}" style="color:#12150f;font-weight:bold">Ver mi pedido</a></p>` : "") +
+        `<p style="font-size:12px;color:#666">Referencia: ${escapeHtml(order.reference)}</p>`,
+    ),
+    text:
+      `Recibimos tu pago. Ahora hacemos el pedido en cada tienda a tu nombre.\n\n${itemsText(order)}\n\n` +
+      `Envío a: ${order.shipping.address}, ${order.shipping.city}, ${order.shipping.region}\n` +
+      (link ? `Ver mi pedido: ${link}\n` : "") +
+      `Referencia: ${order.reference}`,
+  };
+}
+
+/** Correo a los admins: hay un pedido pagado por comprar. */
+export function paidAdminEmail(order: Order, to = adminEmails()): EmailMessage | null {
+  if (!to.length) return null;
+  const panel = siteUrl() ? `${siteUrl()}/admin/pedidos` : "";
+  const stores = [...new Set(order.items.map((i) => i.storeId))].join(", ");
+  return {
+    to,
+    subject: `Nuevo pedido pagado ${order.reference}: ${formatCop(order.total)}`,
+    idempotencyKey: `admin-pedido-pagado/${order.reference}`,
+    html: layout(
+      `Pedido pagado por comprar`,
+      `<p>${escapeHtml(order.userEmail ?? "")} pagó ${formatCop(order.total)} (comisión ${formatCop(order.commission)}). Tiendas: ${escapeHtml(stores)}.</p>` +
+        itemsHtml(order) +
+        (panel ? `<p><a href="${escapeHtml(panel)}" style="color:#12150f;font-weight:bold">Abrir el panel de pedidos</a></p>` : ""),
+    ),
+    text: `${order.userEmail ?? ""} pagó ${formatCop(order.total)}. Tiendas: ${stores}.\n\n${itemsText(order)}${panel ? `\n\nPanel: ${panel}` : ""}`,
+  };
+}
+
+const FULFILLMENT_COPY: Partial<Record<Fulfillment, string>> = {
+  comprado: "Ya compramos tus productos en cada tienda. Te avisamos cuando vayan en camino.",
+  enviado: "Tu pedido va en camino. Las tiendas despachan por separado, así que puede llegar en varios paquetes.",
+  entregado: "Tu pedido figura como entregado. Si algo no llegó bien, responde este correo.",
+  cancelado: "Tu pedido fue cancelado. Si no lo pediste tú, responde este correo y lo revisamos.",
+};
+
+/** Correo al cliente cuando cambia el estado de compra/envío. */
+export function fulfillmentEmail(order: Order, fulfillment: Fulfillment): EmailMessage | null {
+  const copy = FULFILLMENT_COPY[fulfillment];
+  if (!copy || !order.userEmail) return null;
+  const link = orderLink(order);
+  const label = FULFILLMENT_LABEL[fulfillment];
+  return {
+    to: [order.userEmail],
+    subject: `${label}: pedido ${order.reference}`,
+    idempotencyKey: `pedido-${fulfillment}/${order.reference}`,
+    html: layout(
+      label,
+      `<p>${escapeHtml(copy)}</p>` +
+        (link ? `<p><a href="${escapeHtml(link)}" style="color:#12150f;font-weight:bold">Ver mi pedido</a></p>` : "") +
+        `<p style="font-size:12px;color:#666">Referencia: ${escapeHtml(order.reference)}</p>`,
+    ),
+    text: `${copy}\n${link ? `Ver mi pedido: ${link}\n` : ""}Referencia: ${order.reference}`,
+  };
+}
+
+/** Avisa que un pedido quedó pagado (al cliente y a los admins). Para llamar dentro de `after()`. */
+export async function notifyOrderPaid(reference: string): Promise<void> {
+  if (!emailConfigured()) return;
+  const order = await getOrder(reference);
+  if (!order || order.status !== "APPROVED") return;
+  await Promise.all([paidCustomerEmail(order), paidAdminEmail(order)].filter((m) => m !== null).map((m) => sendEmail(m)));
+}
+
+/** Avisa al cliente el nuevo estado de compra/envío. Para llamar dentro de `after()`. */
+export async function notifyFulfillment(reference: string, fulfillment: Fulfillment): Promise<void> {
+  if (!emailConfigured()) return;
+  const order = await getOrder(reference);
+  const msg = order ? fulfillmentEmail(order, fulfillment) : null;
+  if (msg) await sendEmail(msg);
+}

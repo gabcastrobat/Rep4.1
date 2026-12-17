@@ -10,7 +10,8 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
   type Db = typeof import("@/lib/db");
   type Orders = typeof import("@/lib/orders");
   type Users = typeof import("@/lib/users");
-  let db: Db, orders: Orders, users: Users;
+  type Limits = typeof import("@/lib/rate-limit");
+  let db: Db, orders: Orders, users: Users, limits: Limits;
   let userId = "";
 
   const quote = {
@@ -39,7 +40,20 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
     db = await import("@/lib/db");
     orders = await import("@/lib/orders");
     users = await import("@/lib/users");
-    await db.db().query("DROP TABLE IF EXISTS order_items, orders, carts, users CASCADE");
+    limits = await import("@/lib/rate-limit");
+    await db.db().query("DROP TABLE IF EXISTS order_items, orders, carts, users, rate_limits CASCADE");
+    // Una base creada antes de la casilla de términos: `orders` sin terms_accepted_at ni terms_version.
+    await db.db().query(`
+      CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), google_sub text UNIQUE NOT NULL, email text NOT NULL,
+        name text, image text, created_at timestamptz NOT NULL DEFAULT now(), last_login_at timestamptz NOT NULL DEFAULT now());
+      CREATE TABLE orders (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), reference text UNIQUE NOT NULL, user_id uuid NOT NULL REFERENCES users(id),
+        status text NOT NULL DEFAULT 'PENDING', subtotal_cop integer NOT NULL, commission_rate numeric(5,4) NOT NULL, commission_cop integer NOT NULL,
+        total_cop integer NOT NULL, shipping jsonb NOT NULL, wompi_transaction_id text, payment_method text,
+        fulfillment text NOT NULL DEFAULT 'pendiente', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+      INSERT INTO users (id, google_sub, email) VALUES ('00000000-0000-0000-0000-000000000001', 'g-viejo', 'viejo@example.com');
+      INSERT INTO orders (reference, user_id, subtotal_cop, commission_rate, commission_cop, total_cop, shipping)
+        VALUES ('PIL-VIEJO', '00000000-0000-0000-0000-000000000001', 1000, 0.03, 30, 1030, '{}');
+    `);
     // Dos arranques a la vez no chocan al crear el esquema.
     await Promise.all([db.ensureSchema(), db.ensureSchema()]);
     userId = await users.upsertGoogleUser({ sub: "g-1", email: "Ana@Example.com", name: "Ana", image: null });
@@ -47,6 +61,13 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
 
   afterAll(async () => {
     await db?.db().end();
+  });
+
+  it("una base vieja recibe las columnas nuevas sin perder pedidos", async () => {
+    const viejo = await orders.getOrder("PIL-VIEJO");
+    expect(viejo).toMatchObject({ total: 1030 });
+    expect(viejo?.termsVersion).toBeUndefined();
+    expect(viejo?.termsAcceptedAt).toBeUndefined();
   });
 
   it("el mismo usuario de Google no se duplica", async () => {
@@ -71,6 +92,13 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
     // Otro usuario no lo ve.
     const otro = await users.upsertGoogleUser({ sub: "g-2", email: "otro@example.com", name: null, image: null });
     expect(await orders.getOrder("PIL-TEST-1", otro)).toBeNull();
+  });
+
+  it("guarda la versión de los términos que aceptó el cliente", async () => {
+    await orders.createOrder(userId, "PIL-TEST-T", quote, shipping, "2026-12-17");
+    const o = await orders.getOrder("PIL-TEST-T");
+    expect(o?.termsVersion).toBe("2026-12-17");
+    expect(Date.now() - Date.parse(o?.termsAcceptedAt ?? "")).toBeLessThan(60_000);
   });
 
   it("no acepta un pago por otro monto ni a una referencia que no existe", async () => {
@@ -105,7 +133,29 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
     const list = await orders.listAllOrders();
     expect(list.slice(0, 2).every((o) => o.status === "APPROVED" && o.fulfillment === "pendiente")).toBe(true);
     expect(await orders.setFulfillment("PIL-TEST-1", "comprado")).toBe(true);
+    // Guardar el mismo estado otra vez no cuenta como cambio (no se repite el correo al cliente).
+    expect(await orders.setFulfillment("PIL-TEST-1", "comprado")).toBe(false);
     expect(await orders.setFulfillment("PIL-TEST-3", "comprado")).toBe(false);
-    expect((await orders.listOrders(userId)).map((o) => o.reference)).toEqual(["PIL-TEST-3", "PIL-TEST-2", "PIL-TEST-1"]);
+    expect((await orders.listOrders(userId)).map((o) => o.reference)).toEqual(["PIL-TEST-3", "PIL-TEST-2", "PIL-TEST-T", "PIL-TEST-1"]);
+  });
+
+  it("el límite de peticiones se cuenta en la base y se reinicia con la ventana", async () => {
+    const rule = { bucket: "test", limit: 2, windowSec: 60 };
+    expect((await limits.rateLimit(rule, "1.2.3.4")).ok).toBe(true);
+    expect((await limits.rateLimit(rule, "1.2.3.4")).ok).toBe(true);
+    const third = await limits.rateLimit(rule, "1.2.3.4");
+    expect(third.ok).toBe(false);
+    expect(third.retryAfter).toBeGreaterThan(0);
+    expect(third.retryAfter).toBeLessThanOrEqual(60);
+    // Otra IP tiene su propio conteo, y la IP no queda guardada tal cual.
+    expect((await limits.rateLimit(rule, "5.6.7.8")).ok).toBe(true);
+    const { rows } = await db.db().query<{ key: string }>("SELECT key FROM rate_limits WHERE bucket = 'test'");
+    expect(rows.every((r) => !r.key.includes("1.2.3.4"))).toBe(true);
+    // Ventana vencida: vuelve a empezar.
+    await db.db().query("UPDATE rate_limits SET window_start = now() - interval '2 minutes' WHERE bucket = 'test'");
+    expect(await limits.rateLimit(rule, "1.2.3.4")).toMatchObject({ ok: true });
+    // El job diario borra lo de hace más de un día.
+    await db.db().query("UPDATE rate_limits SET window_start = now() - interval '2 days' WHERE bucket = 'test'");
+    expect(await limits.pruneRateLimits()).toBe(2);
   });
 });
