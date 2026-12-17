@@ -81,13 +81,17 @@ Sin estas variables el sitio sigue igual que antes (carrito y pago directo en ca
 
 **Configurarlo en Vercel**
 
-1. **Neon**: en el proyecto de Vercel → **Storage → Create Database → Neon**, conéctala al proyecto. Eso crea `DATABASE_URL`. Las tablas (`users`, `carts`, `orders`, `order_items`) se crean solas en el primer uso.
+1. **Neon**: en el proyecto de Vercel → **Storage → Create Database → Neon**, conéctala al proyecto. Eso crea `DATABASE_URL`. Las tablas (`users`, `carts`, `orders`, `order_items`, `rate_limits`) se crean solas en el primer uso, y las columnas nuevas se agregan solas a una base que ya existe.
 2. **Google**: en Google Cloud Console → *APIs y servicios* → *Pantalla de consentimiento de OAuth* (tipo externo) y luego *Credenciales → Crear ID de cliente de OAuth → Aplicación web*. URI de redirección autorizada: `https://<tu-dominio>/api/auth/callback/google` (y `http://localhost:3000/api/auth/callback/google` para desarrollo). Copia el ID y el secreto a `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET`.
 3. **`AUTH_SECRET`**: un texto aleatorio largo (`openssl rand -base64 33`).
 4. **Wompi** (Dashboard de comercios → *Desarrolladores*): `WOMPI_PUBLIC_KEY` (`pub_test_…`), `WOMPI_INTEGRITY_SECRET` (`test_integrity_…`) y `WOMPI_EVENTS_SECRET` (`test_events_…`). En el mismo dashboard pon como **URL de eventos** `https://<tu-dominio>/api/wompi/events`. Con llaves `test` no se cobra plata real: tarjeta **4242 4242 4242 4242** (aprobada) o **4111 1111 1111 1111** (rechazada), cualquier fecha futura, CVC de 3 dígitos.
 5. **`ADMIN_EMAILS`**: tu correo de Google (varios, separados por coma) para entrar a `/admin/pedidos`.
 6. Opcional: **`COMMISSION_RATE`** (p. ej. `0.05` = 5 %; tope 20 %).
-7. Redeploy.
+7. **Correos de pedidos** (Resend): crea una cuenta en resend.com, verifica tu dominio y crea una API key. Pon `RESEND_API_KEY` (`re_…`), `EMAIL_FROM` (p. ej. `pilas. <pedidos@tudominio.co>`, de un dominio verificado) y `SITE_URL` (`https://tudominio.co`, para los enlaces del correo). Con eso salen solos: al cliente y a `ADMIN_EMAILS` cuando un pedido queda pagado, y al cliente cuando en el panel lo marcas comprado, enviado, entregado o cancelado. Cada correo lleva una clave de idempotencia: un aviso repetido de Wompi no manda dos correos. Sin estas variables no sale ningún correo y la página del pedido no lo promete.
+8. **Datos legales** para `/terminos` y `/privacidad`: `LEGAL_NAME` (persona o empresa responsable), `LEGAL_ID` (cédula o NIT), `LEGAL_CITY` y `CONTACT_EMAIL`. Mientras falten, las páginas muestran `[pendiente: …]` en su lugar.
+9. Redeploy.
+
+**Términos y datos personales.** Antes de pagar, el cliente marca una casilla que acepta los [términos](/terminos) y autoriza el tratamiento de sus datos según la [política](/privacidad) (Ley 1581 de 2012). El servidor rechaza el pago sin ella y guarda en el pedido la fecha y la versión aceptada (`LEGAL_VERSION` en `lib/legal.ts`: súbela cada vez que cambies alguno de los dos textos). Los textos son un **borrador**: que los revise un abogado antes de cobrar con llaves `prod_`.
 
 Para pasar a **dinero real** cambia las tres llaves de Wompi por las `prod_` (el sitio detecta el ambiente por el prefijo de la llave pública) y actualiza la URL de eventos de producción.
 
@@ -95,7 +99,7 @@ Para pasar a **dinero real** cambia las tres llaves de Wompi por las `prod_` (el
 
 - El **envío no está incluido** en el cobro: si una tienda lo cobra, hay que avisar al cliente y cobrarlo aparte, o subir la comisión para cubrirlo.
 - **Facturación e impuestos**: al revender, pilas. factura la venta y la comisión es un servicio que probablemente lleva IVA. Revisa con un contador la facturación electrónica ante la DIAN y si el 3 % debe mostrarse con IVA.
-- **Derechos del consumidor**: garantías, devoluciones y derecho de retracto en ventas a distancia (Estatuto del Consumidor) quedan a cargo de quien vende, o sea pilas.
+- **Derechos del consumidor**: garantías, devoluciones y derecho de retracto en ventas a distancia (Estatuto del Consumidor) quedan a cargo de quien vende, o sea pilas. `/terminos` ya los describe; revisa que los compromisos de ahí (reembolso si un producto sube de precio o se agota, envío consultado antes de comprar) sean los que quieres asumir.
 - Revisa que los **términos de Wompi** y de cada tienda permitan comprar a nombre de terceros y revender.
 
 ## Cómo gana plata pilas.
@@ -140,6 +144,22 @@ Si el JSON no es válido, o una entrada trae un id que no existe o un `template`
 
 Mercado Libre no está integrado: su API de búsqueda sigue respondiendo 403 (diciembre de 2026) y su programa genera los enlaces producto por producto desde su panel, sin un formato público que se pueda armar desde código.
 
+## Límite de peticiones
+
+Para que nadie use pilas. para bombardear a las tiendas (y subir la factura de Vercel), estas rutas tienen tope por ventana de un minuto:
+
+| Ruta | Tope | Por |
+| --- | --- | --- |
+| `/api/search` | 30 búsquedas | IP |
+| `/api/variants` | 60 consultas | IP |
+| `/api/checkout/quote` | 20 cotizaciones (además pide sesión) | usuario |
+
+Lo que ya está en la caché de Vercel no cuenta: solo las búsquedas que de verdad van a las tiendas. Al pasarse, la ruta responde `429` con `Retry-After`. Con Neon el conteo es compartido entre funciones (tabla `rate_limits`, la IP se guarda solo como hash y el job diario borra lo de ayer); sin base de datos se cuenta en la memoria de cada instancia. Si la base falla, la petición pasa. Los topes están en `RULES` de `lib/rate-limit.ts`.
+
+## Seguridad
+
+`next.config.ts` pone en todas las rutas: `frame-ancestors 'none'` y `X-Frame-Options: DENY` (nadie mete el sitio en un iframe para engañar con el botón de pagar), `nosniff`, `Referrer-Policy` y `Permissions-Policy`. No hay una CSP de scripts completa porque el sitio carga imágenes de decenas de tiendas y un script en línea para el tema.
+
 ## Desarrollo local
 
 ```bash
@@ -150,6 +170,8 @@ npm test           # pruebas de impuestos y normalización
 TEST_DATABASE_URL=postgres://postgres@localhost:5432/pilas_test npx vitest run tests/orders.db.test.ts
 npm run typecheck
 ```
+
+GitHub Actions (`.github/workflows/ci.yml`) corre typecheck, tests (con un Postgres de verdad para `orders.db.test.ts`) y build en cada pull request y en cada push a `main`.
 
 ## Arquitectura
 
@@ -166,6 +188,7 @@ app/
   api/checkout/            Cotización en vivo y creación del cobro en Wompi
   api/wompi/events/        Avisos de Wompi (checksum verificado)
   entrar/, checkout/, pedidos/, admin/pedidos/   Login, pago, pedidos del cliente y panel
+  terminos/, privacidad/   Términos y política de datos (borrador para revisión legal)
 components/                DealsExplorer (búsqueda, filtros), DealCard, ThemeToggle
 lib/
   stores.ts                Tiendas configuradas
@@ -191,6 +214,9 @@ lib/
   pricing.ts, checkout.ts  Comisión, cotización en vivo y validación del envío
   wompi.ts                 Firma de integridad, URL del Web Checkout y verificación de eventos
   orders.ts                Pedidos y su estado de pago y compra
+  email.ts                 Correos de pedidos con Resend (pagado, comprado, enviado…)
+  rate-limit.ts            Límite de peticiones (Neon o memoria)
+  legal.ts                 Versión de los términos y datos del responsable
 tests/                     Vitest
 ```
 
@@ -248,7 +274,3 @@ Tiendas que se probaron y **no** se incluyeron:
 - **Tecnología en Shopify**: no se encontró ninguna tienda colombiana de tecnología en Shopify que cobre en pesos. Kalley, JBL Colombia, Xiaomi Store, UGREEN y Redragon no respondieron como Shopify en los dominios probados, y `spacegamer.com.co` redirige a un sitio de apuestas. Por eso se sumaron Challenger y Garmin, que corren en VTEX.
 - **Motorola Colombia**: `motorola.com.co` ya redirige al sitio global de Motorola.
 - **Tiendas Metro**: corre en VTEX, pero no respondió en las pruebas.
-
----
-
-Los archivos `index.html`, `mision.html`, `Estilos/` e `Imagenes/` son del sitio anterior y no se usan en la app.

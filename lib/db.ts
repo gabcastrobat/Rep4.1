@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS order_items (
   qty integer NOT NULL
 );
 CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items (order_id);
+-- Aceptación de términos y política de datos en cada pedido (Ley 1581 de 2012). En bases creadas antes de
+-- esta columna, ADD COLUMN IF NOT EXISTS la agrega sin tocar los pedidos viejos (quedan en NULL).
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS terms_accepted_at timestamptz;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS terms_version text;
+CREATE TABLE IF NOT EXISTS rate_limits (
+  bucket text NOT NULL,
+  key text NOT NULL,
+  window_start timestamptz NOT NULL,
+  hits integer NOT NULL,
+  PRIMARY KEY (bucket, key)
+);
 `;
 
 let schemaReady: Promise<void> | undefined;

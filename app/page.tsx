@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DealsExplorer } from "@/components/DealsExplorer";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getDailyDeals } from "@/lib/deals";
@@ -94,7 +95,14 @@ export default async function Home() {
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
-            pilas<span className="text-lime-ink">.</span> — ofertas de verdad, sin letra pequeña.
+            pilas<span className="text-lime-ink">.</span> — ofertas de verdad, sin letra pequeña. ·{" "}
+            <Link href="/terminos" className="underline hover:text-ink">
+              Términos
+            </Link>{" "}
+            ·{" "}
+            <Link href="/privacidad" className="underline hover:text-ink">
+              Datos personales
+            </Link>
           </p>
           <p>Tiendas: {STORES.map((s) => s.name).join(" · ")}</p>
         </div>

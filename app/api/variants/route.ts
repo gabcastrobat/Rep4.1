@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { clientIp, rateLimit, RULES, tooManyRequests } from "@/lib/rate-limit";
 import { fetchVariants, VariantsError } from "@/lib/variants";
 
 /**
@@ -7,6 +8,8 @@ import { fetchVariants, VariantsError } from "@/lib/variants";
  */
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
+  const limited = await rateLimit(RULES.variants, clientIp(request.headers));
+  if (!limited.ok) return tooManyRequests(limited);
   try {
     const { title, option, variants } = await fetchVariants(params.get("store") ?? "", params.get("url") ?? "");
     return Response.json(

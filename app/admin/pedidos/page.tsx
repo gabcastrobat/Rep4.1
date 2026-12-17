@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
+import { after } from "next/server";
 import { OrderItems, OrderTotals, StatusPills } from "@/components/OrderParts";
 import { SiteHeader } from "@/components/SiteHeader";
 import { currentUser, isAdmin } from "@/lib/auth";
 import { hasDatabase } from "@/lib/db";
+import { notifyFulfillment } from "@/lib/email";
 import { formatCop, formatDateTime } from "@/lib/format";
 import { FULFILLMENT_LABEL } from "@/lib/order-status";
 import { FULFILLMENTS, listAllOrders, setFulfillment, type Fulfillment } from "@/lib/orders";
@@ -23,7 +25,8 @@ async function updateFulfillment(formData: FormData) {
   const reference = String(formData.get("reference") ?? "");
   const value = String(formData.get("fulfillment") ?? "") as Fulfillment;
   if (!FULFILLMENTS.includes(value)) return;
-  await setFulfillment(reference, value);
+  // Si de verdad cambió, se le avisa al cliente por correo.
+  if (await setFulfillment(reference, value)) after(() => notifyFulfillment(reference, value));
   revalidatePath("/admin/pedidos");
 }
 
@@ -60,6 +63,7 @@ export default async function AdminPedidosPage() {
                 <p className="text-xs text-muted">
                   <span className="font-mono">{o.reference}</span> · {formatDateTime(o.createdAt)} · {o.userEmail}
                   {o.paymentMethod ? ` · ${o.paymentMethod}` : ""}
+                  {o.termsVersion ? ` · términos ${o.termsVersion}` : ""}
                 </p>
               </div>
               <div className="mt-2">

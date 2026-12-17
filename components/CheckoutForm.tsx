@@ -8,7 +8,7 @@ import { formatCop } from "@/lib/format";
 import { formatRate, type Quote } from "@/lib/pricing";
 import { useCart } from "./CartContext";
 
-type FieldErrors = Partial<Record<keyof Shipping, string>>;
+type FieldErrors = Partial<Record<keyof Shipping | "terms", string>>;
 
 const FIELDS: { name: keyof Shipping; label: string; autoComplete: string; inputMode?: "numeric" | "tel"; wide?: boolean; placeholder?: string }[] = [
   { name: "fullName", label: "Nombre completo", autoComplete: "name", wide: true },
@@ -46,6 +46,7 @@ export function CheckoutForm({ userName, commissionRate, testMode }: { userName:
   const [errors, setErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [paying, setPaying] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   // Cotiza en vivo cada vez que cambia el carrito.
   useEffect(() => {
@@ -60,11 +61,20 @@ export function CheckoutForm({ userName, commissionRate, testMode }: { userName:
     setQuoting(true);
     const t = setTimeout(() => {
       fetch("/api/checkout/quote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ items: body }) })
-        .then((r) => r.json())
-        .then((data: { quote: Quote; problems: CheckoutProblem[] }) => {
+        .then(async (r) => {
+          const data = (await r.json()) as { quote?: Quote; problems?: CheckoutProblem[]; error?: string };
           if (!alive) return;
+          if (r.status === 401) {
+            window.location.assign("/entrar?next=/checkout");
+            return;
+          }
+          if (!r.ok || !data.quote) {
+            setMessage(data.error ?? "No pudimos confirmar los precios. Intenta otra vez.");
+            return;
+          }
+          setMessage(null);
           setQuote(data.quote);
-          setProblems(data.problems);
+          setProblems(data.problems ?? []);
         })
         .catch(() => alive && setMessage("No pudimos confirmar los precios. Revisa tu conexión."))
         .finally(() => alive && setQuoting(false));
@@ -77,7 +87,7 @@ export function CheckoutForm({ userName, commissionRate, testMode }: { userName:
 
   const problemFor = (id: string) => problems.find((p) => p.id === id)?.message;
   const general = problems.filter((p) => !p.id);
-  const blocked = quoting || paying || !quote?.lines.length || problems.length > 0 || missing > 0;
+  const blocked = quoting || paying || !quote?.lines.length || problems.length > 0 || missing > 0 || !acceptedTerms;
 
   async function pay(e: React.FormEvent) {
     e.preventDefault();
@@ -89,7 +99,7 @@ export function CheckoutForm({ userName, commissionRate, testMode }: { userName:
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ items: payload, shipping, expectedTotal: quote.total }),
+        body: JSON.stringify({ items: payload, shipping, expectedTotal: quote.total, acceptedTerms }),
       });
       const data = await res.json();
       if (res.ok && data.url) {
@@ -234,6 +244,32 @@ export function CheckoutForm({ userName, commissionRate, testMode }: { userName:
             <dd className="font-display text-3xl font-bold tabular">{quote ? formatCop(quote.total) : "…"}</dd>
           </div>
         </dl>
+
+        <label className="mt-4 flex cursor-pointer items-start gap-2.5 text-xs leading-relaxed">
+          <input
+            type="checkbox"
+            name="acceptedTerms"
+            checked={acceptedTerms}
+            onChange={(e) => {
+              setAcceptedTerms(e.target.checked);
+              setErrors((prev) => ({ ...prev, terms: undefined }));
+            }}
+            required
+            aria-invalid={errors.terms ? true : undefined}
+            className="mt-0.5 size-4 shrink-0 accent-lime"
+          />
+          <span>
+            Acepto los{" "}
+            <Link href="/terminos" target="_blank" className="font-semibold underline">
+              términos y condiciones
+            </Link>{" "}
+            y autorizo el tratamiento de mis datos según la{" "}
+            <Link href="/privacidad" target="_blank" className="font-semibold underline">
+              política de datos
+            </Link>
+            .
+          </span>
+        </label>
 
         {message ? <p className="mt-3 rounded-xl bg-hot/20 px-3 py-2 text-xs font-semibold">{message}</p> : null}
 
