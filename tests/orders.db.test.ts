@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 /**
  * Pedidos contra un Postgres de verdad. Solo corre con TEST_DATABASE_URL (una base desechable: la vacía).
@@ -11,7 +11,9 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
   type Orders = typeof import("@/lib/orders");
   type Users = typeof import("@/lib/users");
   type Limits = typeof import("@/lib/rate-limit");
-  let db: Db, orders: Orders, users: Users, limits: Limits;
+  type Health = typeof import("@/lib/health");
+  type Fx = typeof import("@/lib/fx");
+  let db: Db, orders: Orders, users: Users, limits: Limits, health: Health, fx: Fx;
   let userId = "";
 
   const quote = {
@@ -41,7 +43,11 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
     orders = await import("@/lib/orders");
     users = await import("@/lib/users");
     limits = await import("@/lib/rate-limit");
-    await db.db().query("DROP TABLE IF EXISTS order_items, orders, carts, users, rate_limits CASCADE");
+    health = await import("@/lib/health");
+    fx = await import("@/lib/fx");
+    await db.db().query(
+      "DROP TABLE IF EXISTS order_items, orders, carts, users, rate_limits, schema_migrations, source_health, fx_rates CASCADE",
+    );
     // Una base creada antes de la casilla de términos: `orders` sin terms_accepted_at ni terms_version.
     await db.db().query(`
       CREATE TABLE users (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), google_sub text UNIQUE NOT NULL, email text NOT NULL,
@@ -61,6 +67,12 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
 
   afterAll(async () => {
     await db?.db().end();
+  });
+
+  it("corre cada migración una sola vez, aunque arranquen dos funciones a la vez", async () => {
+    const { rows } = await db.db().query<{ id: number }>("SELECT id FROM schema_migrations ORDER BY id");
+    expect(rows.map((r) => r.id)).toEqual(db.MIGRATIONS.map((m) => m.id));
+    expect(db.MIGRATIONS.map((m) => m.id)).toEqual([...db.MIGRATIONS.keys()].map((i) => i + 1));
   });
 
   it("una base vieja recibe las columnas nuevas sin perder pedidos", async () => {
@@ -157,5 +169,96 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
     // El job diario borra lo de hace más de un día.
     await db.db().query("UPDATE rate_limits SET window_start = now() - interval '2 days' WHERE bucket = 'test'");
     expect(await limits.pruneRateLimits()).toBe(2);
+  });
+
+  const backdate = (ref: string, interval: string) =>
+    db.db().query(`UPDATE orders SET created_at = now() - interval '${interval}' WHERE reference = $1`, [ref]);
+  const statusOf = async (ref: string) => (await orders.getOrder(ref))?.status;
+
+  it("una transacción todavía pendiente deja guardado su id", async () => {
+    await orders.createOrder(userId, "PIL-TEST-P", quote, shipping);
+    expect(await orders.applyTransaction(tx({ id: "tx-p", reference: "PIL-TEST-P", status: "PENDING" }))).toMatchObject({
+      status: "PENDING",
+      changed: false,
+    });
+    const { rows } = await db.db().query("SELECT wompi_transaction_id FROM orders WHERE reference = 'PIL-TEST-P'");
+    expect(rows[0].wompi_transaction_id).toBe("tx-p");
+  });
+
+  it("la revisión diaria aplica lo que diga Wompi y vence lo abandonado", async () => {
+    await orders.createOrder(userId, "PIL-TEST-Q", quote, shipping); // nunca llegó a Wompi
+    await orders.createOrder(userId, "PIL-TEST-R", quote, shipping); // un PSE que Wompi aún da por pendiente
+    await orders.applyTransaction(tx({ id: "tx-r", reference: "PIL-TEST-R", status: "PENDING" }));
+    await orders.createOrder(userId, "PIL-TEST-S", quote, shipping); // recién creado: no se toca
+    await backdate("PIL-TEST-P", "1 hour");
+    await backdate("PIL-TEST-Q", "2 days");
+    await backdate("PIL-TEST-R", "2 days");
+
+    const wompi: Record<string, ReturnType<typeof tx>> = {
+      "tx-p": tx({ id: "tx-p", reference: "PIL-TEST-P", status: "APPROVED" }),
+      "tx-r": tx({ id: "tx-r", reference: "PIL-TEST-R", status: "PENDING" }),
+    };
+    const r = await orders.reconcilePendingOrders(async (id) => wompi[id] ?? null);
+    expect(r).toEqual({ checked: 2, approved: ["PIL-TEST-P"], updated: 1, expired: 1 });
+    expect(await statusOf("PIL-TEST-P")).toBe("APPROVED");
+    expect(await statusOf("PIL-TEST-Q")).toBe("EXPIRED");
+    expect(await statusOf("PIL-TEST-R")).toBe("PENDING");
+    expect(await statusOf("PIL-TEST-S")).toBe("PENDING");
+
+    // Sin llave privada de Wompi: no consulta, y R (de 2 días) también vence.
+    expect(await orders.reconcilePendingOrders(null)).toEqual({ checked: 0, approved: [], updated: 0, expired: 1 });
+    expect(await statusOf("PIL-TEST-R")).toBe("EXPIRED");
+  });
+
+  it("un pedido vencido igual recibe un pago aprobado que llega tarde", async () => {
+    expect(await orders.applyTransaction(tx({ id: "tx-q", reference: "PIL-TEST-Q", status: "PENDING" }))).toMatchObject({
+      status: "EXPIRED",
+      changed: false,
+    });
+    expect(await orders.applyTransaction(tx({ id: "tx-q", reference: "PIL-TEST-Q" }))).toMatchObject({ status: "APPROVED", changed: true });
+  });
+
+  it("guarda lo pagado en la tienda, solo en pedidos pagados", async () => {
+    const paid = (await orders.getOrder("PIL-TEST-1"))!;
+    const [a, b] = paid.items;
+    expect(await orders.setItemPurchase(a.id, 84_000, "GEF-998")).toBe(true);
+    let o = (await orders.getOrder("PIL-TEST-1"))!;
+    expect(o.items[0]).toMatchObject({ purchaseCost: 84_000, storeOrderRef: "GEF-998" });
+    expect(o.items[0].purchasedAt).toBeTruthy();
+    expect(o.items[1].purchaseCost).toBeUndefined();
+    expect(b.id).not.toBe(a.id);
+    // Corregir: null borra el costo y la fecha.
+    expect(await orders.setItemPurchase(a.id, null, null)).toBe(true);
+    o = (await orders.getOrder("PIL-TEST-1"))!;
+    expect(o.items[0].purchaseCost).toBeUndefined();
+    expect(o.items[0].purchasedAt).toBeUndefined();
+    // Un pedido sin pagar no se marca.
+    const pending = (await orders.getOrder("PIL-TEST-S"))!;
+    expect(await orders.setItemPurchase(pending.items[0].id, 1_000, null)).toBe(false);
+    // Un costo negativo lo rechaza la base.
+    await expect(orders.setItemPurchase(a.id, -1, null)).rejects.toThrow();
+  });
+
+  it("guarda la salud de cada día y encuentra las tiendas caídas", async () => {
+    const src = (id: string, ok: boolean, count: number, error?: string) => ({ storeId: id, storeName: id, ok, count, error });
+    await health.saveSourceHealth("2026-12-16", [src("gef", true, 0), src("steam", true, 50)]);
+    await health.saveSourceHealth("2026-12-17", [src("gef", false, 0, "HTTP 403"), src("steam", true, 48)]);
+    // Correr el job dos veces el mismo día reemplaza, no duplica.
+    await health.saveSourceHealth("2026-12-17", [src("gef", false, 0, "HTTP 403"), src("steam", true, 49)]);
+    const rows = await health.recentHealth(7, "2026-12-17");
+    expect(rows).toHaveLength(4);
+    expect(rows.find((r) => r.storeId === "steam" && r.day === "2026-12-17")?.count).toBe(49);
+    expect(health.failingStores(rows, "2026-12-17").map((s) => s.storeId)).toEqual(["gef"]);
+  });
+
+  it("si los proveedores de la TRM fallan, usa la última guardada", async () => {
+    await fx.saveFxRate({ usdCop: 3_901.25, source: "TRM (Superfinanciera)", date: "2026-12-15" });
+    await fx.saveFxRate({ usdCop: 3_912.5, source: "TRM (Superfinanciera)", date: "2026-12-16" });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await fx.loadUsdCop(async () => null)).toEqual({ usdCop: 3_912.5, source: "Última TRM guardada", date: "2026-12-16" });
+    warn.mockRestore();
+    // Una tasa nueva se guarda sola.
+    await fx.loadUsdCop(async () => ({ usdCop: 3_920, source: "ExchangeRate-API", date: "2026-12-17" }));
+    expect(await fx.lastSavedFxRate()).toMatchObject({ usdCop: 3_920, date: "2026-12-17" });
   });
 });

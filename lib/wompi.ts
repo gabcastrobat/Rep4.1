@@ -7,6 +7,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
  * - WOMPI_INTEGRITY_SECRET: `test_integrity_…` / `prod_integrity_…`, firma cada cobro.
  * - WOMPI_EVENTS_SECRET: `test_events_…` / `prod_events_…`, verifica los avisos que Wompi manda a
  *   `https://<tu-dominio>/api/wompi/events` (configura esa URL de eventos en el dashboard).
+ * - WOMPI_PRIVATE_KEY (opcional): `prv_test_…` / `prv_prod_…`. Wompi solo responde la consulta de una transacción
+ *   (`GET /transactions/{id}`) con la llave privada. Sin ella, el estado del pago llega solo por el aviso de eventos.
  *
  * El ambiente (sandbox o producción) sale del prefijo de la llave pública.
  */
@@ -15,6 +17,8 @@ export interface WompiConfig {
   publicKey: string;
   integritySecret: string;
   eventsSecret: string;
+  /** Llave privada: para consultar transacciones. Opcional. */
+  privateKey?: string;
   test: boolean;
   apiBase: string;
 }
@@ -25,10 +29,14 @@ export function wompiConfig(): WompiConfig | null {
   const eventsSecret = process.env.WOMPI_EVENTS_SECRET?.trim();
   if (!publicKey || !integritySecret || !eventsSecret) return null;
   const test = !publicKey.startsWith("pub_prod_");
+  // Una llave privada de otro ambiente (prv_test_ con pub_prod_) consultaría el ambiente equivocado: se ignora.
+  const rawPrivate = process.env.WOMPI_PRIVATE_KEY?.trim();
+  const privateKey = rawPrivate?.startsWith(test ? "prv_test_" : "prv_prod_") ? rawPrivate : undefined;
   return {
     publicKey,
     integritySecret,
     eventsSecret,
+    privateKey,
     test,
     apiBase: test ? "https://sandbox.wompi.co/v1" : "https://production.wompi.co/v1",
   };
@@ -146,11 +154,14 @@ export function verifyEvent(body: unknown, eventsSecret: string): body is WompiE
   return got.length === expected.length && timingSafeEqual(got, expected);
 }
 
-/** Consulta una transacción en Wompi (endpoint público). Sirve al volver del checkout, sin esperar el aviso. */
-export async function fetchTransaction(cfg: Pick<WompiConfig, "apiBase">, id: string): Promise<WompiTransaction | null> {
-  if (!/^[\w-]{1,80}$/.test(id)) return null;
+/**
+ * Consulta una transacción en Wompi. Sirve al volver del checkout (sin esperar el aviso) y en el job diario de
+ * pedidos pendientes. Wompi solo la responde con la llave privada; sin ella devuelve 404, así que sin llave ni se intenta.
+ */
+export async function fetchTransaction(cfg: Pick<WompiConfig, "apiBase" | "privateKey">, id: string): Promise<WompiTransaction | null> {
+  if (!cfg.privateKey || !/^[\w-]{1,80}$/.test(id)) return null;
   const res = await fetch(`${cfg.apiBase}/transactions/${id}`, {
-    headers: { accept: "application/json" },
+    headers: { accept: "application/json", authorization: `Bearer ${cfg.privateKey}` },
     signal: AbortSignal.timeout(8000),
     cache: "no-store",
   });

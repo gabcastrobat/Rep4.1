@@ -4,8 +4,11 @@ import { Pool, type PoolClient } from "pg";
  * Base de datos Postgres en Neon. La URL llega en `DATABASE_URL` (la crea la integración de Neon en Vercel:
  * Storage → Neon). Neon pide SSL: la URL ya trae `sslmode=require` y `pg` lo respeta.
  *
- * El esquema se crea solo la primera vez que se usa (CREATE … IF NOT EXISTS), con un candado para que dos
- * funciones que arrancan a la vez no choquen. No hay que correr migraciones a mano.
+ * El esquema se arma con migraciones numeradas (`MIGRATIONS`): cada una corre una sola vez, en orden, y queda
+ * registrada en `schema_migrations`. Corren solas en el primer uso de cada instancia, con un candado para que dos
+ * funciones que arrancan a la vez no choquen. No hay que correr nada a mano.
+ *
+ * Para cambiar el esquema: agrega una migración nueva al final. Nunca edites una que ya corrió en producción.
  */
 
 let pool: Pool | undefined;
@@ -19,12 +22,24 @@ export function db(): Pool {
     const connectionString = process.env.DATABASE_URL;
     if (!connectionString) throw new Error("Falta DATABASE_URL: conecta Neon en Vercel (Storage → Neon).");
     // Pocas conexiones por instancia: en Vercel cada función tiene la suya y Neon usa un pooler.
-    pool = new Pool({ connectionString, max: 3, idleTimeoutMillis: 10_000 });
+    // Sin tope de conexión, una base caída colgaría la página (o el build) hasta el límite de la función.
+    pool = new Pool({ connectionString, max: 3, idleTimeoutMillis: 10_000, connectionTimeoutMillis: 5_000 });
   }
   return pool;
 }
 
-const SCHEMA = `
+export interface Migration {
+  id: number;
+  name: string;
+  sql: string;
+}
+
+export const MIGRATIONS: Migration[] = [
+  {
+    // Todo lo que existía antes de las migraciones. Es idempotente: en una base vieja no rompe nada.
+    id: 1,
+    name: "esquema inicial (usuarios, carritos, pedidos, términos, límite de peticiones)",
+    sql: `
 CREATE TABLE IF NOT EXISTS users (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   google_sub text UNIQUE NOT NULL,
@@ -70,8 +85,7 @@ CREATE TABLE IF NOT EXISTS order_items (
   qty integer NOT NULL
 );
 CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items (order_id);
--- Aceptación de términos y política de datos en cada pedido (Ley 1581 de 2012). En bases creadas antes de
--- esta columna, ADD COLUMN IF NOT EXISTS la agrega sin tocar los pedidos viejos (quedan en NULL).
+-- Aceptación de términos y política de datos en cada pedido (Ley 1581 de 2012).
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS terms_accepted_at timestamptz;
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS terms_version text;
 CREATE TABLE IF NOT EXISTS rate_limits (
@@ -80,19 +94,56 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   window_start timestamptz NOT NULL,
   hits integer NOT NULL,
   PRIMARY KEY (bucket, key)
+);`,
+  },
+  {
+    id: 2,
+    name: "costo real por producto, salud de las tiendas y TRM guardada",
+    sql: `
+-- Lo que de verdad se pagó en la tienda por cada producto y su número de pedido allá: así sale el margen real.
+ALTER TABLE order_items ADD COLUMN purchase_cost_cop integer CHECK (purchase_cost_cop >= 0);
+ALTER TABLE order_items ADD COLUMN store_order_ref text;
+ALTER TABLE order_items ADD COLUMN purchased_at timestamptz;
+-- El job diario busca los pedidos pendientes viejos.
+CREATE INDEX orders_pending_idx ON orders (created_at) WHERE status = 'PENDING';
+-- Cuántos productos trajo cada tienda en la vitrina de cada día.
+CREATE TABLE source_health (
+  day date NOT NULL,
+  store_id text NOT NULL,
+  ok boolean NOT NULL,
+  count integer NOT NULL,
+  error text,
+  PRIMARY KEY (day, store_id)
 );
-`;
+-- Última TRM buena de cada día: respaldo si datos.gov.co y la tasa de mercado fallan a la vez.
+CREATE TABLE fx_rates (
+  day date PRIMARY KEY,
+  usd_cop numeric(12,4) NOT NULL CHECK (usd_cop > 0),
+  source text NOT NULL,
+  saved_at timestamptz NOT NULL DEFAULT now()
+);`,
+  },
+];
 
 let schemaReady: Promise<void> | undefined;
 
-/** Crea las tablas si no existen. Se llama antes de cada operación; solo hace trabajo la primera vez. */
+/** Corre las migraciones pendientes. Se llama antes de cada operación; solo hace trabajo la primera vez. */
 export function ensureSchema(): Promise<void> {
   schemaReady ??= (async () => {
     const client = await db().connect();
     try {
       await client.query("BEGIN");
       await client.query("SELECT pg_advisory_xact_lock(727274)");
-      await client.query(SCHEMA);
+      await client.query(
+        "CREATE TABLE IF NOT EXISTS schema_migrations (id integer PRIMARY KEY, name text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())",
+      );
+      const { rows } = await client.query<{ id: number }>("SELECT id FROM schema_migrations");
+      const done = new Set(rows.map((r) => r.id));
+      for (const m of MIGRATIONS) {
+        if (done.has(m.id)) continue;
+        await client.query(m.sql);
+        await client.query("INSERT INTO schema_migrations (id, name) VALUES ($1, $2)", [m.id, m.name]);
+      }
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK").catch(() => {});

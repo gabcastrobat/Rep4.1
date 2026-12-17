@@ -75,21 +75,25 @@ Modelo de **reventa**: el cliente le paga a pilas. el precio de cada tienda (con
 2. `/checkout` pide los datos de envío y cotiza en vivo (`POST /api/checkout/quote`). El servidor **no confía en el precio del navegador**: vuelve a leer cada producto en su tienda.
 3. `POST /api/checkout` vuelve a cotizar; si el total cambió o algo se agotó responde 409 y el cliente ve el total nuevo. Si todo cuadra, guarda el pedido `PENDING` en Neon y manda al cliente al Web Checkout de Wompi, con el monto firmado (firma de integridad SHA256).
 4. Wompi avisa a `POST /api/wompi/events` (se verifica el checksum con el secreto de eventos y que el monto sea exactamente el total del pedido). Al volver, `/pedidos/<referencia>?id=<transacción>` también consulta la transacción en Wompi, por si el aviso tarda.
-5. Pagado: los productos salen del carrito y el pedido aparece en **`/admin/pedidos`** (solo correos de `ADMIN_EMAILS`) con el enlace a cada producto, el SKU, la talla y la dirección. Ahí compras en cada tienda y lo marcas como comprado → enviado → entregado. El cliente lo sigue en `/pedidos`.
+5. Pagado: los productos salen del carrito y el pedido aparece en **`/admin/pedidos`** (solo correos de `ADMIN_EMAILS`) con el enlace a cada producto, el SKU, la talla y la dirección. Ahí compras en cada tienda, anotas **lo que pagaste y el número de pedido de la tienda** por producto, y lo marcas como comprado → enviado → entregado. El cliente lo sigue en `/pedidos`.
+6. Sin pagar: el job diario consulta en Wompi los pedidos pendientes que ya tienen transacción (con `WOMPI_PRIVATE_KEY`) y les aplica el estado real, por si el aviso nunca llegó. Los que pasan **24 horas** sin pagarse quedan **vencidos** (`EXPIRED`), salvo los que Wompi aún da por pendientes (un PSE puede tardar). Si después llega un pago aprobado para un pedido vencido, se aplica igual. En el panel, **Revisar pagos pendientes** hace lo mismo a mano.
+
+**Margen real.** `/admin/pedidos` muestra, por pedido y en total: total cobrado − lo pagado en las tiendas − comisión de la pasarela, y lo compara con lo esperado (la comisión de pilas. menos la pasarela). La diferencia es lo que se ganó o perdió porque una tienda cambió el precio entre el pago y la compra. Un pedido entra a la suma cuando tiene el costo de todos sus productos; los cancelados no cuentan.
 
 Sin estas variables el sitio sigue igual que antes (carrito y pago directo en cada tienda); el login y el pago en pilas. aparecen solos cuando están configuradas.
 
 **Configurarlo en Vercel**
 
-1. **Neon**: en el proyecto de Vercel → **Storage → Create Database → Neon**, conéctala al proyecto. Eso crea `DATABASE_URL`. Las tablas (`users`, `carts`, `orders`, `order_items`, `rate_limits`) se crean solas en el primer uso, y las columnas nuevas se agregan solas a una base que ya existe.
+1. **Neon**: en el proyecto de Vercel → **Storage → Create Database → Neon**, conéctala al proyecto. Eso crea `DATABASE_URL`. Las tablas se crean solas en el primer uso con migraciones numeradas (`MIGRATIONS` en `lib/db.ts`, registradas en `schema_migrations`); una base que ya existe recibe solo las que le faltan. Para cambiar el esquema, agrega una migración al final: nunca edites una que ya corrió.
 2. **Google**: en Google Cloud Console → *APIs y servicios* → *Pantalla de consentimiento de OAuth* (tipo externo) y luego *Credenciales → Crear ID de cliente de OAuth → Aplicación web*. URI de redirección autorizada: `https://<tu-dominio>/api/auth/callback/google` (y `http://localhost:3000/api/auth/callback/google` para desarrollo). Copia el ID y el secreto a `AUTH_GOOGLE_ID` y `AUTH_GOOGLE_SECRET`.
 3. **`AUTH_SECRET`**: un texto aleatorio largo (`openssl rand -base64 33`).
-4. **Wompi** (Dashboard de comercios → *Desarrolladores*): `WOMPI_PUBLIC_KEY` (`pub_test_…`), `WOMPI_INTEGRITY_SECRET` (`test_integrity_…`) y `WOMPI_EVENTS_SECRET` (`test_events_…`). En el mismo dashboard pon como **URL de eventos** `https://<tu-dominio>/api/wompi/events`. Con llaves `test` no se cobra plata real: tarjeta **4242 4242 4242 4242** (aprobada) o **4111 1111 1111 1111** (rechazada), cualquier fecha futura, CVC de 3 dígitos.
+4. **Wompi** (Dashboard de comercios → *Desarrolladores*): `WOMPI_PUBLIC_KEY` (`pub_test_…`), `WOMPI_INTEGRITY_SECRET` (`test_integrity_…`), `WOMPI_EVENTS_SECRET` (`test_events_…`) y, muy recomendada, `WOMPI_PRIVATE_KEY` (`prv_test_…`). Wompi solo responde la consulta de una transacción con la llave privada: sin ella, el pago se confirma únicamente por el aviso de eventos (ni al volver del checkout ni en la revisión diaria). La llave privada tiene que ser del mismo ambiente que la pública; si no, se ignora. En el mismo dashboard pon como **URL de eventos** `https://<tu-dominio>/api/wompi/events`. Con llaves `test` no se cobra plata real: tarjeta **4242 4242 4242 4242** (aprobada) o **4111 1111 1111 1111** (rechazada), cualquier fecha futura, CVC de 3 dígitos.
 5. **`ADMIN_EMAILS`**: tu correo de Google (varios, separados por coma) para entrar a `/admin/pedidos`.
 6. Opcional: **`COMMISSION_RATE`** (p. ej. `0.05` = 5 %; tope 20 %).
 7. **Correos de pedidos** (Resend): crea una cuenta en resend.com, verifica tu dominio y crea una API key. Pon `RESEND_API_KEY` (`re_…`), `EMAIL_FROM` (p. ej. `pilas. <pedidos@tudominio.co>`, de un dominio verificado) y `SITE_URL` (`https://tudominio.co`, para los enlaces del correo). Con eso salen solos: al cliente y a `ADMIN_EMAILS` cuando un pedido queda pagado, y al cliente cuando en el panel lo marcas comprado, enviado, entregado o cancelado. Cada correo lleva una clave de idempotencia: un aviso repetido de Wompi no manda dos correos. Sin estas variables no sale ningún correo y la página del pedido no lo promete.
 8. **Datos legales** para `/terminos` y `/privacidad`: `LEGAL_NAME` (persona o empresa responsable), `LEGAL_ID` (cédula o NIT), `LEGAL_CITY` y `CONTACT_EMAIL`. Mientras falten, las páginas muestran `[pendiente: …]` en su lugar.
-9. Redeploy.
+9. Opcional, para el margen real: **`PAYMENT_FEE_RATE`** y **`PAYMENT_FEE_FIXED_COP`**, la comisión que te cobra Wompi por cada pago según tu contrato (p. ej. `0.0265` y `700`; esos números son solo un ejemplo). Sin ellas, el margen del panel no descuenta la pasarela y lo dice.
+10. Redeploy.
 
 **Términos y datos personales.** Antes de pagar, el cliente marca una casilla que acepta los [términos](/terminos) y autoriza el tratamiento de sus datos según la [política](/privacidad) (Ley 1581 de 2012). El servidor rechaza el pago sin ella y guarda en el pedido la fecha y la versión aceptada (`LEGAL_VERSION` en `lib/legal.ts`: súbela cada vez que cambies alguno de los dos textos). Los textos son un **borrador**: que los revise un abogado antes de cobrar con llaves `prod_`.
 
@@ -160,6 +164,12 @@ Lo que ya está en la caché de Vercel no cuenta: solo las búsquedas que de ver
 
 `next.config.ts` pone en todas las rutas: `frame-ancestors 'none'` y `X-Frame-Options: DENY` (nadie mete el sitio en un iframe para engañar con el botón de pagar), `nosniff`, `Referrer-Policy` y `Permissions-Policy`. No hay una CSP de scripts completa porque el sitio carga imágenes de decenas de tiendas y un script en línea para el tema.
 
+## Job diario y salud de las tiendas
+
+`/api/cron/refresh` (todos los días a las 6:00 a. m. hora Colombia) hace en paralelo: la vitrina del día, la revisión de pedidos pendientes y la limpieza del límite de peticiones. Después guarda cuántos productos trajo cada tienda (tabla `source_health`) y, si una tienda **falla o trae 0 productos 2 días seguidos**, manda un correo a `ADMIN_EMAILS` (una vez por día). La grilla de los últimos 7 días está en **`/admin/salud`**. Casi siempre significa que la tienda cambió su sitio o su API y hay que revisar su conector en `lib/`. La respuesta del job trae el detalle de cada parte, y una que falla no tumba las demás.
+
+**TRM de respaldo.** Cada vez que se consulta la TRM con éxito se guarda en Neon (`fx_rates`). Si datos.gov.co y la tasa de mercado fallan a la vez, se usa la última guardada (el encabezado dice "Última TRM guardada") y solo sin base ni historial se cae al respaldo fijo de $4.000.
+
 ## Desarrollo local
 
 ```bash
@@ -180,14 +190,15 @@ app/
   page.tsx                 Página principal (ISR) con la vitrina del día
   api/search/route.ts      Búsqueda en vivo   → GET /api/search?q=portatil&cat=tecnologia
   api/deals/route.ts       Vitrina del día    → GET /api/deals
-  api/cron/refresh/route.ts  Regenera la vitrina (protegido con CRON_SECRET)
+  api/cron/refresh/route.ts  Job diario: vitrina, pedidos pendientes, salud de tiendas (protegido con CRON_SECRET)
   api/go/route.ts          Registra el clic y redirige a la tienda → GET /api/go?u=<url>&from=tarjeta
   api/variants/route.ts    Tallas, stock y precio en vivo → GET /api/variants?store=gef&url=<url del producto>
   api/auth/[...nextauth]   Login con Google (Auth.js)
   api/cart/route.ts        Carrito guardado en la cuenta (GET/PUT)
   api/checkout/            Cotización en vivo y creación del cobro en Wompi
   api/wompi/events/        Avisos de Wompi (checksum verificado)
-  entrar/, checkout/, pedidos/, admin/pedidos/   Login, pago, pedidos del cliente y panel
+  entrar/, checkout/, pedidos/   Login, pago y pedidos del cliente
+  admin/pedidos/, admin/salud/   Panel: pedidos con costo y margen real; salud de las tiendas
   terminos/, privacidad/   Términos y política de datos (borrador para revisión legal)
 components/                DealsExplorer (búsqueda, filtros), DealCard, ThemeToggle
 lib/
@@ -202,7 +213,7 @@ lib/
   gog.ts                   Catálogo de GOG con precio regional de Colombia (USD)
   games.ts                 Conversión común de juegos a ofertas con IVA
   tax.ts                   Reglas de IVA y cálculo del desglose
-  fx.ts                    TRM del día (con respaldo)
+  fx.ts                    TRM del día; guarda la última buena como respaldo
   deals.ts                 Orquestación, caché, ranking y vitrina diaria
   outbound.ts              Lista de destinos permitidos y enlaces /api/go (también corre en el navegador)
   affiliates.ts            Programas de afiliados desde AFFILIATES y aviso de cada página (solo servidor)
@@ -210,10 +221,13 @@ lib/
   cart.ts                  Carrito (también corre en el navegador)
   variants.ts              Tallas y precio en vivo de Shopify y VTEX
   auth.ts                  Auth.js con Google; sesión en cookie firmada
-  db.ts, users.ts          Neon (Postgres): esquema automático, usuarios y carrito guardado
+  db.ts, users.ts          Neon (Postgres): migraciones numeradas, usuarios y carrito guardado
   pricing.ts, checkout.ts  Comisión, cotización en vivo y validación del envío
   wompi.ts                 Firma de integridad, URL del Web Checkout y verificación de eventos
-  orders.ts                Pedidos y su estado de pago y compra
+  orders.ts                Pedidos, su estado de pago y compra, costo real y revisión de pendientes
+  margin.ts                Margen real por pedido y resumen (descuenta la pasarela)
+  health.ts                Salud diaria de cada tienda y detección de las caídas
+  daily-ops.ts             Tareas del job diario aparte de la vitrina
   email.ts                 Correos de pedidos con Resend (pagado, comprado, enviado…)
   rate-limit.ts            Límite de peticiones (Neon o memoria)
   legal.ts                 Versión de los términos y datos del responsable

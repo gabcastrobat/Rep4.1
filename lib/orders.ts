@@ -2,12 +2,14 @@ import type { PoolClient } from "pg";
 import type { Shipping } from "./checkout";
 import { db, ensureSchema, transaction } from "./db";
 import type { Quote } from "./pricing";
+import type { PaymentStatus } from "./order-status";
 import type { WompiStatus, WompiTransaction } from "./wompi";
 
 /**
  * Pedidos de "Pagar en pilas.": se crean PENDING antes de mandar al cliente a Wompi y cambian de estado con
  * el aviso de Wompi (`/api/wompi/events`) o cuando el cliente vuelve del checkout. Una vez APPROVED, alguien
  * de pilas. compra cada producto en su tienda y lo marca como comprado en `/admin/pedidos`.
+ * Un pedido que pasa un día sin pagarse queda EXPIRED (el job diario); si después llega un pago aprobado, igual se aplica.
  */
 
 import type { Fulfillment } from "./order-status";
@@ -15,6 +17,8 @@ export type { Fulfillment };
 export const FULFILLMENTS: Fulfillment[] = ["pendiente", "comprado", "enviado", "entregado", "cancelado"];
 
 export interface OrderItem {
+  /** Id de la fila en order_items: para guardar el costo real desde el panel. */
+  id: number;
   storeId: string;
   productId: string;
   title: string;
@@ -24,6 +28,11 @@ export interface OrderItem {
   variantTitle?: string;
   unitPrice: number;
   qty: number;
+  /** Lo que de verdad se pagó en la tienda por esta línea (todas las unidades), en COP. */
+  purchaseCost?: number;
+  /** Número de pedido en la tienda. */
+  storeOrderRef?: string;
+  purchasedAt?: string;
 }
 
 export interface Order {
@@ -31,7 +40,7 @@ export interface Order {
   reference: string;
   userId: string;
   userEmail?: string;
-  status: WompiStatus;
+  status: PaymentStatus;
   subtotal: number;
   commissionRate: number;
   commission: number;
@@ -73,7 +82,7 @@ export async function createOrder(
 }
 
 export type ApplyResult =
-  | { ok: true; status: WompiStatus; changed: boolean; userId: string; productIds: string[] }
+  | { ok: true; status: PaymentStatus; changed: boolean; userId: string; productIds: string[] }
   | { ok: false; reason: "not_found" | "amount_mismatch" };
 
 /** Estados finales: un aviso viejo o repetido no los cambia. */
@@ -85,7 +94,7 @@ const FINAL: WompiStatus[] = ["APPROVED", "DECLINED", "VOIDED", "ERROR"];
  */
 export async function applyTransaction(tx: WompiTransaction): Promise<ApplyResult> {
   return transaction(async (c) => {
-    const { rows } = await c.query<{ id: string; user_id: string; status: WompiStatus; total_cop: number; wompi_transaction_id: string | null }>(
+    const { rows } = await c.query<{ id: string; user_id: string; status: PaymentStatus; total_cop: number; wompi_transaction_id: string | null }>(
       "SELECT id, user_id, status, total_cop, wompi_transaction_id FROM orders WHERE reference = $1 FOR UPDATE",
       [tx.reference],
     );
@@ -94,8 +103,15 @@ export async function applyTransaction(tx: WompiTransaction): Promise<ApplyResul
     if (tx.currency !== "COP" || tx.amount_in_cents !== o.total_cop * 100) return { ok: false, reason: "amount_mismatch" };
 
     const productIds = await itemIds(c, o.id);
-    const keep = FINAL.includes(o.status) && (o.status === "APPROVED" || o.wompi_transaction_id === tx.id);
+    const keep =
+      (FINAL.includes(o.status as WompiStatus) && (o.status === "APPROVED" || o.wompi_transaction_id === tx.id)) ||
+      // Un pedido vencido solo cambia con un resultado final (p. ej. un pago aprobado que llegó tarde).
+      (o.status === "EXPIRED" && tx.status === "PENDING");
     if (keep || o.status === tx.status) {
+      // Se guarda el id de la transacción aunque siga pendiente: con él, el job diario la puede consultar en Wompi.
+      if (!keep && !o.wompi_transaction_id) {
+        await c.query("UPDATE orders SET wompi_transaction_id = $2, updated_at = now() WHERE id = $1", [o.id, tx.id]);
+      }
       return { ok: true, status: o.status, changed: false, userId: o.user_id, productIds };
     }
     await c.query(
@@ -124,7 +140,7 @@ interface OrderRow {
   reference: string;
   user_id: string;
   email?: string;
-  status: WompiStatus;
+  status: PaymentStatus;
   subtotal_cop: number;
   commission_rate: string;
   commission_cop: number;
@@ -138,6 +154,8 @@ interface OrderRow {
 }
 
 interface ItemRow {
+  /** bigserial: `pg` lo entrega como texto. */
+  id: string;
   order_id: string;
   store_id: string;
   product_id: string;
@@ -148,6 +166,9 @@ interface ItemRow {
   variant_title: string | null;
   unit_price_cop: number;
   qty: number;
+  purchase_cost_cop: number | null;
+  store_order_ref: string | null;
+  purchased_at: Date | null;
 }
 
 async function withItems(rows: OrderRow[]): Promise<Order[]> {
@@ -174,6 +195,7 @@ async function withItems(rows: OrderRow[]): Promise<Order[]> {
     items: items
       .filter((i) => i.order_id === r.id)
       .map((i) => ({
+        id: Number(i.id),
         storeId: i.store_id,
         productId: i.product_id,
         title: i.title,
@@ -183,6 +205,9 @@ async function withItems(rows: OrderRow[]): Promise<Order[]> {
         variantTitle: i.variant_title ?? undefined,
         unitPrice: i.unit_price_cop,
         qty: i.qty,
+        purchaseCost: i.purchase_cost_cop ?? undefined,
+        storeOrderRef: i.store_order_ref ?? undefined,
+        purchasedAt: i.purchased_at?.toISOString(),
       })),
   }));
 }
@@ -224,4 +249,79 @@ export async function setFulfillment(reference: string, fulfillment: Fulfillment
     [reference, fulfillment],
   );
   return (rowCount ?? 0) > 0;
+}
+
+/**
+ * Guarda lo que se pagó en la tienda por un producto y su número de pedido allá. Solo en pedidos pagados.
+ * `null` borra el dato (para corregir un error).
+ */
+export async function setItemPurchase(itemId: number, cost: number | null, storeOrderRef: string | null): Promise<boolean> {
+  await ensureSchema();
+  const { rowCount } = await db().query(
+    `UPDATE order_items i SET purchase_cost_cop = $2, store_order_ref = $3,
+       purchased_at = CASE WHEN $2::integer IS NULL THEN NULL ELSE COALESCE(i.purchased_at, now()) END
+     FROM orders o WHERE i.id = $1 AND o.id = i.order_id AND o.status = 'APPROVED'`,
+    [itemId, cost, storeOrderRef],
+  );
+  return (rowCount ?? 0) > 0;
+}
+
+export interface ReconcileResult {
+  /** Pedidos pendientes consultados en Wompi. */
+  checked: number;
+  /** Referencias que quedaron pagadas en esta pasada (para mandar el correo). */
+  approved: string[];
+  /** Pedidos que cambiaron de estado por la consulta. */
+  updated: number;
+  /** Pedidos que pasaron a EXPIRED. */
+  expired: number;
+}
+
+export type TransactionFetcher = (id: string) => Promise<WompiTransaction | null>;
+
+/**
+ * Job diario de pedidos pendientes:
+ * 1. Con la llave privada de Wompi, consulta cada pedido PENDING que ya tenga transacción y le aplica el estado real
+ *    (por si el aviso de Wompi nunca llegó).
+ * 2. Los que llevan más de `expireAfterHours` sin pagarse quedan EXPIRED, salvo los que Wompi aún da por pendientes
+ *    (un PSE o una transferencia pueden tardar): ahí manda Wompi.
+ */
+export async function reconcilePendingOrders(
+  fetchTx: TransactionFetcher | null,
+  { minAgeMinutes = 15, expireAfterHours = 24, limit = 50 } = {},
+): Promise<ReconcileResult> {
+  await ensureSchema();
+  const result: ReconcileResult = { checked: 0, approved: [], updated: 0, expired: 0 };
+  const stillPending: string[] = [];
+
+  if (fetchTx) {
+    const { rows } = await db().query<{ id: string; reference: string; wompi_transaction_id: string }>(
+      `SELECT id, reference, wompi_transaction_id FROM orders
+       WHERE status = 'PENDING' AND wompi_transaction_id IS NOT NULL AND created_at < now() - make_interval(mins => $1)
+       ORDER BY created_at LIMIT $2`,
+      [minAgeMinutes, limit],
+    );
+    for (const o of rows) {
+      const tx = await fetchTx(o.wompi_transaction_id).catch(() => null);
+      if (!tx || tx.reference !== o.reference) continue;
+      result.checked++;
+      if (tx.status === "PENDING") {
+        stillPending.push(o.id);
+        continue;
+      }
+      const applied = await applyTransaction(tx);
+      if (applied.ok && applied.changed) {
+        result.updated++;
+        if (applied.status === "APPROVED") result.approved.push(o.reference);
+      }
+    }
+  }
+
+  const { rowCount } = await db().query(
+    `UPDATE orders SET status = 'EXPIRED', updated_at = now()
+     WHERE status = 'PENDING' AND created_at < now() - make_interval(hours => $1) AND NOT (id = ANY($2::uuid[]))`,
+    [expireAfterHours, stillPending],
+  );
+  result.expired = rowCount ?? 0;
+  return result;
 }
