@@ -11,7 +11,7 @@ import { db, ensureSchema, hasDatabase } from "./db";
  */
 
 export interface RateRule {
-  /** Nombre del límite: "search", "variants", "quote". */
+  /** Nombre del límite: "search", "variants", "quote", "alerts". */
   bucket: string;
   /** Peticiones permitidas por ventana. */
   limit: number;
@@ -29,6 +29,7 @@ export const RULES = {
   search: { bucket: "search", limit: 30, windowSec: 60 },
   variants: { bucket: "variants", limit: 60, windowSec: 60 },
   quote: { bucket: "quote", limit: 20, windowSec: 60 },
+  alerts: { bucket: "alerts", limit: 20, windowSec: 60 },
 } as const satisfies Record<string, RateRule>;
 
 /** Ventana fija en memoria. Exportada para los tests. */

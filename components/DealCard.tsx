@@ -1,8 +1,9 @@
 import type { Deal } from "@/lib/types";
-import { formatCop } from "@/lib/format";
+import { formatCop, insightText } from "@/lib/format";
 import { isAffiliateUrl, outboundHref, outboundRel } from "@/lib/outbound";
 import { AffiliateNote, useAffiliateIds } from "./AffiliateContext";
 import { useCart } from "./CartContext";
+import { PriceAlertButton } from "./PriceAlertButton";
 
 export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string }) {
   const { price } = deal;
@@ -13,6 +14,7 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
   const affiliateIds = useAffiliateIds();
   const cart = useCart();
   const inCart = cart.has(deal.id);
+  const insight = deal.insight ? insightText(deal.insight) : null;
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-ink/30 hover:shadow-[0_12px_40px_-20px_rgba(0,0,0,0.45)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
@@ -43,6 +45,7 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
             −{deal.discountPct}%
           </span>
         ) : null}
+        <PriceAlertButton deal={deal} />
         {deal.badge ? (
           <span className="absolute bottom-2 left-2 rounded-full bg-lime px-2.5 py-1 text-[11px] font-bold text-[#12150f] sm:bottom-3 sm:left-3">
             {deal.badge}
@@ -79,6 +82,20 @@ export function DealCard({ deal, storeColor }: { deal: Deal; storeColor: string 
           </p>
           {hasDiscount ? (
             <p className="mt-1 text-xs font-semibold text-hot tabular">Ahorras {formatCop(deal.savings)}</p>
+          ) : null}
+          {insight ? (
+            <p
+              className={`mt-1.5 flex items-start gap-1 text-[11px] font-medium leading-snug tabular ${insight.tone === "good" ? "text-lime-ink" : "text-warn"}`}
+              title="Según los precios que pilas. ha visto de este producto"
+            >
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden className="mt-px shrink-0">
+                {insight.tone === "good" ? <path d="M3 7l6 6 4-4 8 8M21 11v6h-6" /> : <path d="M12 8v5M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0" />}
+              </svg>
+              <span>
+                <span className="sr-only">Historial de precios: </span>
+                {insight.text}
+              </span>
+            </p>
           ) : null}
         </div>
 

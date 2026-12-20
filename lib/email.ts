@@ -1,7 +1,9 @@
 import { formatCop } from "./format";
+import type { DueAlert } from "./alerts";
 import type { FailingStore } from "./health";
 import { FULFILLMENT_LABEL, type Fulfillment } from "./order-status";
 import { getOrder, type Order } from "./orders";
+import { outboundHref } from "./outbound";
 
 /**
  * Correos de pedidos con Resend (https://resend.com), sin SDK: un POST a su API.
@@ -105,12 +107,12 @@ function itemsText(order: Order): string {
   ].join("\n");
 }
 
-function layout(title: string, body: string): string {
+function layout(title: string, body: string, why = "Recibes este correo por un pedido que hiciste en pilas."): string {
   return (
     `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:0 auto;color:#12150f">` +
     `<p style="font-size:22px;font-weight:bold;margin:0 0 16px">pilas<span style="color:#7cb518">.</span></p>` +
     `<h1 style="font-size:20px;margin:0 0 12px">${escapeHtml(title)}</h1>${body}` +
-    `<p style="font-size:12px;color:#888;margin-top:24px">Recibes este correo por un pedido que hiciste en pilas.</p></div>`
+    `<p style="font-size:12px;color:#888;margin-top:24px">${escapeHtml(why)}</p></div>`
   );
 }
 
@@ -224,5 +226,41 @@ export function healthAlertEmail(stores: FailingStore[], day: string, days: numb
       `Estas tiendas fallaron o no trajeron productos ${days} días seguidos:\n` +
       stores.map((s) => `- ${s.storeName} (${s.storeId})${s.error ? `: ${s.error}` : ": 0 productos"}`).join("\n") +
       (panel ? `\n\nPanel: ${panel}` : ""),
+  };
+}
+
+/**
+ * Correo al usuario: el producto que vigilaba llegó a su meta. El enlace a la tienda pasa por /api/go (cuenta el
+ * clic y aplica afiliados); la clave de idempotencia evita dos correos si el job corre dos veces el mismo día.
+ */
+export function priceAlertEmail(alert: DueAlert, day: string): EmailMessage | null {
+  if (!alert.email) return null;
+  const site = siteUrl();
+  const go = outboundHref(alert.url, "alerta");
+  const storeLink = site && go.startsWith("/") ? `${site}${go}` : alert.url;
+  const manage = site ? `${site}/alertas` : "";
+  const name = alert.name?.split(" ")[0] ?? "";
+  const drop = alert.createdPrice > alert.price ? alert.createdPrice - alert.price : 0;
+  const title = `¡Pilas${name ? `, ${name}` : ""}! Bajó de precio`;
+  return {
+    to: [alert.email],
+    subject: `Bajó a ${formatCop(alert.price)}: ${alert.title.slice(0, 80)}`,
+    idempotencyKey: `alerta-precio/${alert.id}/${day}`,
+    html: layout(
+      title,
+      (alert.image ? `<p><img src="${escapeHtml(alert.image)}" alt="" width="160" style="max-width:160px;border-radius:12px"></p>` : "") +
+        `<p style="font-size:16px"><strong>${escapeHtml(alert.title)}</strong><br><span style="color:#666">${escapeHtml(alert.storeName)}</span></p>` +
+        `<p style="font-size:14px">Hoy está a <strong style="font-size:18px">${formatCop(alert.price)}</strong>. Tu meta era ${formatCop(alert.target)}` +
+        (drop ? ` y cuando creaste la alerta costaba ${formatCop(alert.createdPrice)} (${formatCop(drop)} menos).` : ".") +
+        `</p><p style="font-size:13px;color:#666">Los precios cambian rápido y la tienda puede quedarse sin unidades: revísalo pronto.</p>` +
+        `<p><a href="${escapeHtml(storeLink)}" style="display:inline-block;background:#12150f;color:#fff;padding:10px 16px;border-radius:10px;font-weight:bold;text-decoration:none">Ver en ${escapeHtml(alert.storeName)}</a></p>` +
+        (manage ? `<p style="font-size:13px"><a href="${escapeHtml(manage)}" style="color:#12150f">Ver o cambiar mis alertas</a></p>` : ""),
+      "Recibes este correo porque creaste una alerta de precio en pilas. La alerta ya se cumplió: no te volvemos a escribir por este producto a menos que le pongas otra meta.",
+    ),
+    text:
+      `${alert.title} (${alert.storeName}) bajó a ${formatCop(alert.price)}. Tu meta era ${formatCop(alert.target)}.\n` +
+      `Ver en la tienda: ${storeLink}\n` +
+      (manage ? `Tus alertas: ${manage}\n` : "") +
+      `La alerta ya se cumplió: no te volvemos a escribir por este producto a menos que le pongas otra meta.`,
   };
 }

@@ -227,6 +227,32 @@ export async function searchDeals(rawQuery: string, category: Category | "todo")
   return searchCached(normalizeQuery(rawQuery), category);
 }
 
+/**
+ * Busca en una sola tienda, sin caché. La usa el job diario para ver el precio de hoy de los productos con alerta
+ * que nadie vio en la vitrina ni en las búsquedas. Una tienda caída devuelve una lista vacía.
+ */
+export async function searchStore(storeId: string, rawQuery: string, category: Category): Promise<Deal[]> {
+  const store = storeById(storeId);
+  const query = normalizeQuery(rawQuery);
+  if (!store || !query) return [];
+  const { deals } = await runJobs([{ store, query, category, mode: "search" }]);
+  return deals;
+}
+
+/** Búsqueda corta a partir del nombre de un producto: las primeras palabras, sin símbolos. */
+export function titleQuery(title: string, words = 6): string {
+  return normalizeQuery(
+    title
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^\p{L}\p{N} ]/gu, " "),
+  )
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, words)
+    .join(" ");
+}
+
 /** Vitrina diaria: las búsquedas destacadas ordenadas por mayor descuento. */
 async function buildDailyDeals(): Promise<SearchResult> {
   const jobs: Job[] = [];

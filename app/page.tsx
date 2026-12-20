@@ -1,13 +1,18 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { DealsExplorer } from "@/components/DealsExplorer";
 import { SiteHeader } from "@/components/SiteHeader";
 import { getDailyDeals } from "@/lib/deals";
 import { formatCop } from "@/lib/format";
 import { getUsdCop } from "@/lib/fx";
+import { withInsights } from "@/lib/price-history";
 import { affiliateDisclosure } from "@/lib/affiliates";
+import { CATEGORY_PAGES, capitalize, topicsFor } from "@/lib/seo";
 import { STORES } from "@/lib/stores";
 import { TAX_RULES, computerCap, mobileCap } from "@/lib/tax";
 import type { SearchResult } from "@/lib/types";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // La vitrina se regenera a diario; el Schedule de Vercel la fuerza cada mañana.
 export const revalidate = 86400;
@@ -16,7 +21,7 @@ export default async function Home() {
   let daily: SearchResult | null = null;
   let dailyError: string | undefined;
   try {
-    daily = await getDailyDeals();
+    daily = await withInsights(await getDailyDeals());
   } catch (e) {
     dailyError = e instanceof Error ? e.message : "Error";
   }
@@ -50,6 +55,33 @@ export default async function Home() {
         </section>
 
         <DealsExplorer daily={daily} dailyError={dailyError} />
+
+        <nav aria-labelledby="explora" className="mt-16">
+          <h2 id="explora" className="font-display text-xl font-bold tracking-tight">
+            Explora las ofertas por categoría
+          </h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {CATEGORY_PAGES.map((c) => (
+              <div key={c.slug} className="rounded-2xl border border-line bg-surface p-4">
+                <Link href={`/ofertas/${c.slug}`} className="font-semibold hover:underline">
+                  {c.h1}
+                </Link>
+                <ul className="mt-2 flex flex-wrap gap-1.5">
+                  {topicsFor(c.category).map((t) => (
+                    <li key={t.slug}>
+                      <Link
+                        href={`/ofertas/${c.slug}/${t.slug}`}
+                        className="block rounded-full bg-surface-2 px-2.5 py-1 text-xs text-muted hover:text-ink"
+                      >
+                        {capitalize(t.name)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </nav>
 
         <section id="impuestos" className="mt-20 grid gap-6 rounded-3xl border border-line bg-surface p-6 sm:p-10 md:grid-cols-[1fr_1.4fr]">
           <div>
@@ -96,6 +128,10 @@ export default async function Home() {
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-6 text-xs text-muted sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <p>
             pilas<span className="text-lime-ink">.</span> — ofertas de verdad, sin letra pequeña. ·{" "}
+            <Link href="/ofertas" className="underline hover:text-ink">
+              Ofertas por categoría
+            </Link>{" "}
+            ·{" "}
             <Link href="/terminos" className="underline hover:text-ink">
               Términos
             </Link>{" "}

@@ -47,7 +47,20 @@ export interface Deal {
   badge?: string;
   /** Solo ropa: para quién es la prenda. */
   gender?: Gender;
+  /** Lo que dice el historial de precios de pilas. sobre este precio (ver lib/price-history.ts). */
+  insight?: PriceInsight;
 }
+
+/**
+ * Lectura del historial de precios, de lo más importante a lo menos:
+ * - "cheaper-before": hace poco estuvo más barato; el "descuento" de hoy no es el mejor.
+ * - "steady": lleva semanas al mismo precio; el precio "antes" no es de ahora.
+ * - "lowest": bajó y es el precio más bajo que hemos visto en `days` días.
+ */
+export type PriceInsight =
+  | { kind: "cheaper-before"; day: string; price: number }
+  | { kind: "steady"; days: number }
+  | { kind: "lowest"; days: number };
 
 export interface SourceStatus {
   storeId: string;

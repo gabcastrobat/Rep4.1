@@ -11,6 +11,9 @@ App en **Next.js 16 + React 19 + TypeScript** que busca en tiempo real las mejor
 - **Desglose de impuestos** por producto, con la regla aplicada.
 - **Ropa por público**: selector Mujer / Hombre / Niños. Se detecta con la categoría de la tienda ("Ropa Mujer", "KIDS/Niña"), el nombre de la prenda o, en marcas de un solo público (Naf Naf, Ela, Studio F, Lili Pink, Offcorss), la marca. Lo unisex aparece en Mujer y en Hombre. Enlace directo: `/?cat=ropa&g=mujer`.
 - Filtros por categoría y tienda, orden por descuento, ahorro o precio, URLs compartibles (`/?q=jean&cat=ropa`), modo claro/oscuro y diseño responsive.
+- **Historial de precios**: cada día se guarda el precio más bajo que se vio de cada producto. Con eso la tarjeta dice si es **el precio más bajo en N días**, si **hace poco estuvo más barato** ("Ojo: el 15 dic estuvo a $ 220.150") o si **lleva semanas al mismo precio** (el "antes" de la tienda no es de ahora). Ver [Historial y alertas de precio](#historial-y-alertas-de-precio).
+- **Alertas de precio**: la campana de cada oferta crea un "avísame cuando cueste $X o menos"; llega un correo cuando pasa. El usuario las ve y las cambia en `/alertas`.
+- **Páginas para buscadores**: `/ofertas/<categoría>` y `/ofertas/<categoría>/<tema>` (portátiles, celulares, jeans, novelas…) se arman en el servidor con ofertas reales, con `sitemap.xml`, `robots.txt`, imagen para compartir y datos estructurados. Ver [SEO](#seo).
 
 ## Cómo se calculan los impuestos
 
@@ -44,7 +47,7 @@ Los Schedules solo corren en el deploy de producción. En el plan Hobby la hora 
 Todo botón que lleva a una tienda o a un servicio de suscripción apunta a `/api/go?u=<url>&from=<origen>`. La ruta registra el clic y redirige (302) a la tienda.
 
 - **Solo redirige a destinos conocidos**: el host tiene que ser de una tienda de `lib/stores.ts` o de un servicio de `lib/subscriptions.ts`, con `https`. Cualquier otro enlace responde 400, así nadie puede usar el dominio de pilas. para mandar gente a otro sitio. Si una URL no pasa la lista, el botón enlaza directo a la tienda en vez de romperse.
-- **Origen del clic** (`from`): `tarjeta`, `destacado` (el "Pilas con esta"), `oferta-sub`, `plan` o `lank`.
+- **Origen del clic** (`from`): `tarjeta`, `destacado` (el "Pilas con esta"), `oferta-sub`, `plan`, `lank`, `carrito` o `alerta` (el correo de una alerta de precio).
 - **Dónde se ven los clics**:
   - En **Vercel → Logs**, en cualquier plan: busca `clic_salida`. Cada clic deja una línea como `{"evento":"clic_salida","destino":"gef","tipo":"tienda","origen":"tarjeta","afiliado":false}`.
   - En **Analytics → Events**, como evento `clic_salida` con `destino` y `origen`. Vercel solo guarda eventos personalizados en los planes Pro y Enterprise; en Hobby solo quedan los logs.
@@ -166,9 +169,41 @@ Lo que ya está en la caché de Vercel no cuenta: solo las búsquedas que de ver
 
 ## Job diario y salud de las tiendas
 
-`/api/cron/refresh` (todos los días a las 6:00 a. m. hora Colombia) hace en paralelo: la vitrina del día, la revisión de pedidos pendientes y la limpieza del límite de peticiones. Después guarda cuántos productos trajo cada tienda (tabla `source_health`) y, si una tienda **falla o trae 0 productos 2 días seguidos**, manda un correo a `ADMIN_EMAILS` (una vez por día). La grilla de los últimos 7 días está en **`/admin/salud`**. Casi siempre significa que la tienda cambió su sitio o su API y hay que revisar su conector en `lib/`. La respuesta del job trae el detalle de cada parte, y una que falla no tumba las demás.
+`/api/cron/refresh` (todos los días a las 6:00 a. m. hora Colombia) hace en paralelo: la vitrina del día, la revisión de pedidos pendientes y la limpieza (límite de peticiones e historial de precios de más de 180 días). Después guarda los precios de la vitrina en el historial, revisa las [alertas de precio](#historial-y-alertas-de-precio), regenera la portada y las páginas de `/ofertas`, y guarda cuántos productos trajo cada tienda (tabla `source_health`) y, si una tienda **falla o trae 0 productos 2 días seguidos**, manda un correo a `ADMIN_EMAILS` (una vez por día). La grilla de los últimos 7 días está en **`/admin/salud`**. Casi siempre significa que la tienda cambió su sitio o su API y hay que revisar su conector en `lib/`. La respuesta del job trae el detalle de cada parte, y una que falla no tumba las demás.
 
 **TRM de respaldo.** Cada vez que se consulta la TRM con éxito se guarda en Neon (`fx_rates`). Si datos.gov.co y la tasa de mercado fallan a la vez, se usa la última guardada (el encabezado dice "Última TRM guardada") y solo sin base ni historial se cae al respaldo fijo de $4.000.
+
+## Historial y alertas de precio
+
+**Historial** (`lib/price-history.ts`, tabla `price_history`): una fila por producto y día con el precio más bajo visto ese día. Se alimenta de la vitrina del job diario, de las búsquedas de la gente y de las páginas de `/ofertas`. La clave es `<tienda>:<id del producto>`. Al mostrar ofertas (portada, búsqueda, `/api/deals`, `/ofertas`) se mira los 30 días anteriores y se pone en la tarjeta solo lo que es útil y seguro de decir:
+
+| Caso | Regla | Lo que se ve |
+|---|---|---|
+| Estuvo más barato | Algún día de los últimos 30 costó al menos 3 % menos | "Ojo: el 15 dic estuvo a $ 220.150" |
+| Precio quieto | Seguido ≥ 14 días y visto ≥ 10, todos a ±2 %, y la tienda muestra descuento | "Lleva 20 días a este precio: el “antes” no es de ahora" |
+| El más bajo | Seguido ≥ 7 días, hoy es el mínimo y bajó más de 2 % frente al máximo | "El precio más bajo en 20 días" |
+
+Sin base de datos o con menos datos no se dice nada. El historial se llena solo: los primeros mensajes aparecen después de una semana de job diario.
+
+**Alertas** (`lib/alerts.ts`, tabla `price_alerts`): la campana de cada oferta pide una meta (sugiere −5 %, −10 % y −20 %). Se necesita login, Neon y correo (Resend); sin alguno de los tres la campana no aparece. Máximo 30 alertas activas por persona. `POST /api/alerts` valida que el enlace sea de la misma tienda (va en un correo de pilas.) y que la meta sea menor que el precio de hoy. Cada mañana el job:
+
+1. Busca por nombre, en su tienda, hasta 12 productos vigilados que nadie vio ese día (ni en la vitrina ni en búsquedas), con 20 s de tope. Si la tienda ya no lo devuelve, la alerta espera al día siguiente.
+2. Copia el precio de hoy a cada alerta (lo que se ve en `/alertas`).
+3. A las que llegaron a la meta les manda el correo (clave de idempotencia por alerta y día: correr el job dos veces no repite el correo) y las deja **cumplidas**. Para volver a vigilar, el usuario pone otra meta en `/alertas`.
+
+El enlace del correo pasa por `/api/go` con origen `alerta`, así que cuenta el clic y aplica afiliados.
+
+## SEO
+
+La vitrina y la búsqueda se arman en el navegador, así que Google no ve casi nada en `/?q=jean`. Para que lleguen visitas desde buscadores:
+
+- **`/ofertas/<categoría>`** (tecnología, ropa, libros, juegos): lo más rebajado del día, desde la vitrina diaria; se regenera con el job.
+- **`/ofertas/<categoría>/<tema>`** (18 temas en `lib/seo.ts`: portátiles, celulares, iPhone, televisores, jeans, vestidos, novelas…): una búsqueda en vivo que se arma la primera vez que alguien entra y se renueva cada 6 horas. Si las tiendas fallan en una renovación, se sigue mostrando la versión anterior. Cada tema puede excluir accesorios (un "Parlante portátil" no sale en portátiles). Para agregar un tema, súmalo a `TOPIC_PAGES`.
+- **`/ofertas`**: índice de todo, enlazado desde la portada.
+- `sitemap.xml` y `robots.txt` (no indexa `/admin`, `/api`, `/checkout`, `/pedidos`, `/alertas` ni `/entrar`; esas páginas también llevan `noindex`).
+- Imagen para compartir (Open Graph) en la portada y en cada categoría y tema, URL canónica, y datos estructurados (`ItemList` de productos con su precio y `BreadcrumbList`).
+
+Necesita `SITE_URL` (o el dominio de producción de Vercel, que se toma solo) para las URLs absolutas del sitemap y de las imágenes. Después del primer deploy, sube el sitemap en Google Search Console.
 
 ## Desarrollo local
 
@@ -190,7 +225,11 @@ app/
   page.tsx                 Página principal (ISR) con la vitrina del día
   api/search/route.ts      Búsqueda en vivo   → GET /api/search?q=portatil&cat=tecnologia
   api/deals/route.ts       Vitrina del día    → GET /api/deals
-  api/cron/refresh/route.ts  Job diario: vitrina, pedidos pendientes, salud de tiendas (protegido con CRON_SECRET)
+  api/cron/refresh/route.ts  Job diario: vitrina, historial, alertas, pedidos pendientes, salud de tiendas (protegido con CRON_SECRET)
+  api/alerts/route.ts      Crear o cambiar una alerta de precio (POST, con sesión)
+  alertas/                 Las alertas de precio del usuario
+  ofertas/                 Páginas para buscadores por categoría y tema (con su imagen para compartir)
+  sitemap.ts, robots.ts, opengraph-image.tsx   SEO
   api/go/route.ts          Registra el clic y redirige a la tienda → GET /api/go?u=<url>&from=tarjeta
   api/variants/route.ts    Tallas, stock y precio en vivo → GET /api/variants?store=gef&url=<url del producto>
   api/auth/[...nextauth]   Login con Google (Auth.js)

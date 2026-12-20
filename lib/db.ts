@@ -123,6 +123,42 @@ CREATE TABLE fx_rates (
   saved_at timestamptz NOT NULL DEFAULT now()
 );`,
   },
+  {
+    id: 3,
+    name: "historial de precios y alertas de precio",
+    sql: `
+-- El precio más bajo que se vio de cada producto cada día (vitrina, búsquedas y revisión de alertas).
+-- deal_key = "<tienda>:<id del producto>" (ver priceKey en lib/price-history.ts).
+CREATE TABLE price_history (
+  deal_key text NOT NULL,
+  day date NOT NULL,
+  price_cop integer NOT NULL CHECK (price_cop >= 0),
+  reference_cop integer CHECK (reference_cop >= 0),
+  PRIMARY KEY (deal_key, day)
+);
+CREATE INDEX price_history_day_idx ON price_history (day);
+-- "Avísame cuando baje de X": una alerta por usuario y producto.
+CREATE TABLE price_alerts (
+  id bigserial PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  deal_key text NOT NULL,
+  store_id text NOT NULL,
+  category text NOT NULL,
+  title text NOT NULL,
+  url text NOT NULL,
+  image text,
+  created_price_cop integer NOT NULL CHECK (created_price_cop > 0),
+  target_price_cop integer NOT NULL CHECK (target_price_cop > 0),
+  last_price_cop integer CHECK (last_price_cop >= 0),
+  last_seen_day date,
+  active boolean NOT NULL DEFAULT true,
+  notified_at timestamptz,
+  notified_price_cop integer,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, deal_key)
+);
+CREATE INDEX price_alerts_active_idx ON price_alerts (deal_key) WHERE active;`,
+  },
 ];
 
 let schemaReady: Promise<void> | undefined;

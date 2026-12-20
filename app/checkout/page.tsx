@@ -7,7 +7,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { currentUser } from "@/lib/auth";
 import { siteConfig } from "@/lib/site-config";
 
-export const metadata: Metadata = { title: "Pagar · pilas." };
+export const metadata: Metadata = { title: "Pagar · pilas.", robots: { index: false } };
 
 export default async function CheckoutPage() {
   await connection();
