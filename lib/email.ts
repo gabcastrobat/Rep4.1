@@ -1,4 +1,5 @@
 import { formatCop } from "./format";
+import type { FailingStore } from "./health";
 import { FULFILLMENT_LABEL, type Fulfillment } from "./order-status";
 import { getOrder, type Order } from "./orders";
 
@@ -200,4 +201,28 @@ export async function notifyFulfillment(reference: string, fulfillment: Fulfillm
   const order = await getOrder(reference);
   const msg = order ? fulfillmentEmail(order, fulfillment) : null;
   if (msg) await sendEmail(msg);
+}
+
+/** Correo a los admins: tiendas que fallan o traen 0 productos varios días seguidos. */
+export function healthAlertEmail(stores: FailingStore[], day: string, days: number, to = adminEmails()): EmailMessage | null {
+  if (!stores.length || !to.length) return null;
+  const panel = siteUrl() ? `${siteUrl()}/admin/salud` : "";
+  const names = stores.map((s) => s.storeName).join(", ");
+  const rows = stores
+    .map((s) => `<li><strong>${escapeHtml(s.storeName)}</strong> (${escapeHtml(s.storeId)})${s.error ? `: ${escapeHtml(s.error)}` : ": 0 productos"}</li>`)
+    .join("");
+  return {
+    to,
+    subject: `${stores.length === 1 ? "Una tienda no responde" : `${stores.length} tiendas no responden`}: ${names}`,
+    idempotencyKey: `salud-tiendas/${day}`,
+    html: layout(
+      "Tiendas con problemas",
+      `<p>Estas tiendas fallaron o no trajeron productos ${days} días seguidos en la vitrina. Casi siempre es que cambiaron su sitio o su API: hay que revisar su conector en <code>lib/</code>.</p><ul>${rows}</ul>` +
+        (panel ? `<p><a href="${escapeHtml(panel)}" style="color:#12150f;font-weight:bold">Ver la salud de las tiendas</a></p>` : ""),
+    ),
+    text:
+      `Estas tiendas fallaron o no trajeron productos ${days} días seguidos:\n` +
+      stores.map((s) => `- ${s.storeName} (${s.storeId})${s.error ? `: ${s.error}` : ": 0 productos"}`).join("\n") +
+      (panel ? `\n\nPanel: ${panel}` : ""),
+  };
 }

@@ -20,6 +20,7 @@ const HEADLINE = {
   DECLINED: ["El pago no pasó", "No se cobró nada. Puedes intentarlo otra vez desde el carrito."],
   VOIDED: ["Pago anulado", "No se cobró nada. Puedes intentarlo otra vez desde el carrito."],
   ERROR: ["Hubo un error en el pago", "No se cobró nada. Intenta otra vez o con otro medio de pago."],
+  EXPIRED: ["Este pedido venció", "Pasó un día sin que se completara el pago y no se cobró nada. Puedes pagar otra vez desde el carrito."],
 } as const;
 
 export default async function PedidoPage({

@@ -25,7 +25,7 @@ const order: Order = {
   fulfillment: "pendiente",
   createdAt: "2026-12-17T10:00:00.000Z",
   items: [
-    { storeId: "gef", productId: "gef:1", title: 'Jean "slim" <img src=x onerror=alert(1)>', url: "https://www.gef.co/products/jean", variantId: "11", variantTitle: "Talla: 32", unitPrice: 50_000, qty: 2 },
+    { id: 1, storeId: "gef", productId: "gef:1", title: 'Jean "slim" <img src=x onerror=alert(1)>', url: "https://www.gef.co/products/jean", variantId: "11", variantTitle: "Talla: 32", unitPrice: 50_000, qty: 2 },
   ],
 };
 
