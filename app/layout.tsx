@@ -4,13 +4,23 @@ import { AccountProvider } from "@/components/AccountContext";
 import { AffiliateProvider } from "@/components/AffiliateContext";
 import { CartProvider } from "@/components/CartContext";
 import { activeAffiliateIds } from "@/lib/affiliates";
+import { siteUrl } from "@/lib/email";
+import { OPEN_GRAPH } from "@/lib/seo";
 import { siteConfig } from "@/lib/site-config";
 import "./globals.css";
 
+const description =
+  "Las mejores ofertas de tecnología, ropa de mujer y hombre, libros y videojuegos en tiendas colombianas, en tiempo real y con el precio final en pesos, impuestos incluidos.";
+const base = siteUrl();
+
 export const metadata: Metadata = {
+  // Con el dominio público, las URLs de Open Graph y las canónicas salen absolutas.
+  ...(base ? { metadataBase: new URL(base) } : {}),
   title: "Pilas · Ofertas con IVA incluido",
-  description:
-    "Las mejores ofertas de tecnología, ropa de mujer y hombre, libros y videojuegos en tiendas colombianas, en tiempo real y con el precio final en pesos, impuestos incluidos.",
+  description,
+  applicationName: "pilas.",
+  openGraph: { ...OPEN_GRAPH, title: "pilas. · Las mejores ofertas, con IVA incluido", description },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {

@@ -8,7 +8,7 @@ import { hasDatabase } from "@/lib/db";
 import { formatCop, formatDateTime } from "@/lib/format";
 import { listOrders } from "@/lib/orders";
 
-export const metadata: Metadata = { title: "Mis pedidos · pilas." };
+export const metadata: Metadata = { title: "Mis pedidos · pilas.", robots: { index: false } };
 
 export default async function PedidosPage() {
   const user = await currentUser();

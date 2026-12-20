@@ -10,7 +10,7 @@
  */
 
 /** Cambia esta versión cuando cambie el texto de los términos o de la política: queda guardada en cada pedido. */
-export const LEGAL_VERSION = "2026-12-17";
+export const LEGAL_VERSION = "2026-12-20";
 
 export interface LegalInfo {
   name: string;

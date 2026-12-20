@@ -8,7 +8,7 @@ import { useAccount } from "./AccountContext";
 
 /** "Entrar" o el avatar con el menú de la cuenta. No aparece si el login no está configurado. */
 export function UserMenu() {
-  const { authEnabled, status, user } = useAccount();
+  const { authEnabled, alertsEnabled, status, user } = useAccount();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -65,6 +65,11 @@ export function UserMenu() {
           <Link role="menuitem" href="/pedidos" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-surface-2">
             Mis pedidos
           </Link>
+          {alertsEnabled ? (
+            <Link role="menuitem" href="/alertas" onClick={() => setOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-surface-2">
+              Mis alertas de precio
+            </Link>
+          ) : null}
           <button
             role="menuitem"
             type="button"

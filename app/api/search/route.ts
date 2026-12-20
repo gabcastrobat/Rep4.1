@@ -1,5 +1,6 @@
-import type { NextRequest } from "next/server";
+import { after, type NextRequest } from "next/server";
 import { searchDeals } from "@/lib/deals";
+import { recordPrices, withInsights } from "@/lib/price-history";
 import { clientIp, rateLimit, RULES, tooManyRequests } from "@/lib/rate-limit";
 import type { Category } from "@/lib/types";
 
@@ -21,7 +22,10 @@ export async function GET(request: NextRequest) {
   if (!limited.ok) return tooManyRequests(limited);
 
   try {
-    const result = await searchDeals(q, category);
+    const found = await searchDeals(q, category);
+    // Lo que la gente busca también alimenta el historial (y el precio de hoy de sus alertas).
+    after(() => recordPrices(found.deals).catch((err) => console.warn("[historial] búsqueda:", err instanceof Error ? err.message : err)));
+    const result = await withInsights(found);
     return Response.json(result, {
       headers: { "Cache-Control": "public, s-maxage=600, stale-while-revalidate=300" },
     });

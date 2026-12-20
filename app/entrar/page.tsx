@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { SiteHeader } from "@/components/SiteHeader";
 import { authConfigured, currentUser, safeNext, signIn } from "@/lib/auth";
 
-export const metadata: Metadata = { title: "Entrar · pilas." };
+export const metadata: Metadata = { title: "Entrar · pilas.", robots: { index: false } };
 
 const ERRORS: Record<string, string> = {
   AccessDenied: "Tu correo de Google no está verificado.",

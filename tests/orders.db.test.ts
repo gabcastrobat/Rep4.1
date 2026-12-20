@@ -13,7 +13,10 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
   type Limits = typeof import("@/lib/rate-limit");
   type Health = typeof import("@/lib/health");
   type Fx = typeof import("@/lib/fx");
-  let db: Db, orders: Orders, users: Users, limits: Limits, health: Health, fx: Fx;
+  type History = typeof import("@/lib/price-history");
+  type Alerts = typeof import("@/lib/alerts");
+  type Ops = typeof import("@/lib/daily-ops");
+  let db: Db, orders: Orders, users: Users, limits: Limits, health: Health, fx: Fx, history: History, alerts: Alerts, ops: Ops;
   let userId = "";
 
   const quote = {
@@ -45,8 +48,11 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
     limits = await import("@/lib/rate-limit");
     health = await import("@/lib/health");
     fx = await import("@/lib/fx");
+    history = await import("@/lib/price-history");
+    alerts = await import("@/lib/alerts");
+    ops = await import("@/lib/daily-ops");
     await db.db().query(
-      "DROP TABLE IF EXISTS order_items, orders, carts, users, rate_limits, schema_migrations, source_health, fx_rates CASCADE",
+      "DROP TABLE IF EXISTS order_items, orders, carts, users, rate_limits, schema_migrations, source_health, fx_rates, price_history, price_alerts CASCADE",
     );
     // Una base creada antes de la casilla de términos: `orders` sin terms_accepted_at ni terms_version.
     await db.db().query(`
@@ -260,5 +266,132 @@ describe.skipIf(!url)("pedidos en la base de datos", () => {
     // Una tasa nueva se guarda sola.
     await fx.loadUsdCop(async () => ({ usdCop: 3_920, source: "ExchangeRate-API", date: "2026-12-17" }));
     expect(await fx.lastSavedFxRate()).toMatchObject({ usdCop: 3_920, date: "2026-12-17" });
+  });
+
+  const deal = (id: string, total: number, over: Partial<import("@/lib/types").Deal> = {}): import("@/lib/types").Deal => ({
+    id,
+    title: `Producto ${id}`,
+    brand: "",
+    storeId: id.includes(":") ? id.split(":")[0] : "steam",
+    storeName: "Tienda",
+    category: "tecnologia",
+    productType: "tecnologia",
+    url: "https://www.falabella.com.co/falabella-co/product/1/x",
+    price: { base: total, iva: 0, ivaRate: 0, total, taxLabel: "", sourceCurrency: "COP", fxRate: 1 },
+    referencePrice: total * 2,
+    discountPct: 50,
+    savings: total,
+    suspicious: false,
+    ...over,
+  });
+
+  it("guarda el precio más bajo de cada día y lo usa para opinar", async () => {
+    for (let d = 1; d <= 9; d++) await history.recordPrices([deal("falabella:10", 1_000_000)], `2026-12-0${d}`);
+    // Dos veces el mismo día (vitrina y búsqueda): queda el más bajo.
+    expect(await history.recordPrices([deal("falabella:10", 900_000), deal("falabella:10", 950_000), deal("730", 50_000)], "2026-12-10")).toBe(2);
+    await history.recordPrices([deal("falabella:10", 990_000)], "2026-12-10");
+    const h = await history.priceHistory(["falabella:10", "steam:730", "nada:1"], "2026-12-10");
+    expect(h.get("falabella:10")).toHaveLength(10);
+    expect(h.get("falabella:10")!.at(-1)).toEqual({ day: "2026-12-10", price: 900_000 });
+    expect(h.get("steam:730")).toEqual([{ day: "2026-12-10", price: 50_000 }]);
+    expect(h.has("nada:1")).toBe(false);
+
+    const result = { query: "", category: "todo" as const, deals: [deal("falabella:10", 900_000), deal("730", 50_000)], sources: [], fetchedAt: "" };
+    const out = await history.withInsights(result, "2026-12-10");
+    expect(out.deals[0].insight).toEqual({ kind: "lowest", days: 9 });
+    expect(out.deals[1].insight).toBeUndefined();
+    // Al otro día vuelve a subir: avisa que estuvo más barato.
+    const next = await history.withInsights({ ...result, deals: [deal("falabella:10", 1_000_000)] }, "2026-12-11");
+    expect(next.deals[0].insight).toEqual({ kind: "cheaper-before", day: "2026-12-10", price: 900_000 });
+  });
+
+  const input = (id: string, price: number, target: number) => ({
+    dealKey: id,
+    storeId: id.split(":")[0],
+    category: "tecnologia" as const,
+    title: `Producto ${id}`,
+    url: "https://www.falabella.com.co/falabella-co/product/1/x",
+    price,
+    target,
+  });
+
+  it("crea, cambia y borra alertas, con un máximo por usuario", async () => {
+    const a = await alerts.upsertAlert(userId, input("falabella:20", 500_000, 450_000));
+    expect(a).toMatchObject({ ok: true, created: true, alert: { target: 450_000, active: true, storeName: "Falabella" } });
+    // Pedirla otra vez para el mismo producto la actualiza, no la duplica.
+    const again = await alerts.upsertAlert(userId, input("falabella:20", 480_000, 400_000));
+    expect(again).toMatchObject({ ok: true, created: false, alert: { target: 400_000 } });
+    expect((await alerts.listAlerts(userId)).filter((x) => x.dealKey === "falabella:20")).toHaveLength(1);
+
+    const id = a.ok ? a.alert.id : 0;
+    const otro = await users.upsertGoogleUser({ sub: "g-2", email: "otro@example.com", name: null, image: null });
+    expect(await alerts.retargetAlert(otro, id, 1_000)).toBe(false);
+    expect(await alerts.deleteAlert(otro, id)).toBe(false);
+    expect(await alerts.retargetAlert(userId, id, 300_000)).toBe(true);
+    expect((await alerts.listAlerts(userId))[0].target).toBe(300_000);
+    expect(await alerts.deleteAlert(userId, id)).toBe(true);
+    expect(await alerts.listAlerts(userId)).toEqual([]);
+
+    // El tope: con MAX_ALERTS activas no entra otra, pero la de un producto que ya vigila sí se puede cambiar.
+    for (let i = 0; i < alerts.MAX_ALERTS; i++) await alerts.upsertAlert(otro, input(`falabella:${100 + i}`, 10_000, 9_000));
+    expect(await alerts.upsertAlert(otro, input("falabella:999", 10_000, 9_000))).toEqual({ ok: false, reason: "limit" });
+    expect((await alerts.upsertAlert(otro, input("falabella:100", 10_000, 8_000))).ok).toBe(true);
+    await db.db().query("DELETE FROM price_alerts WHERE user_id = $1", [otro]);
+  });
+
+  it("el job busca lo que nadie vio, avisa una sola vez y deja la alerta cumplida", async () => {
+    const day = "2026-12-12";
+    await alerts.upsertAlert(userId, input("falabella:30", 600_000, 500_000)); // vista en la vitrina, llega a la meta
+    await alerts.upsertAlert(userId, input("falabella:31", 300_000, 200_000)); // vista, pero no llega
+    await alerts.upsertAlert(userId, input("falabella:32", 90_000, 80_000)); // nadie la vio: se busca en la tienda
+    await alerts.upsertAlert(userId, input("falabella:33", 70_000, 60_000)); // se busca y no aparece
+    await history.recordPrices([deal("falabella:30", 499_000), deal("falabella:31", 290_000)], day);
+
+    process.env.RESEND_API_KEY = "re_test";
+    process.env.EMAIL_FROM = "pilas. <alertas@pilas.test>";
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: "e-1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const looked: string[] = [];
+    const lookup = async (w: { dealKey: string }) => {
+      looked.push(w.dealKey);
+      return w.dealKey === "falabella:32" ? [deal("falabella:32", 79_900), deal("falabella:77", 1_000)] : [deal("falabella:88", 1_000)];
+    };
+    try {
+      const r = await ops.runPriceAlerts(day, { lookup });
+      expect(looked.sort()).toEqual(["falabella:32", "falabella:33"]);
+      expect(r).toEqual({ looked: 2, found: 1, refreshed: 3, due: 2, notified: 2 });
+      // Solo se guardó el producto que coincide, no los demás resultados de la búsqueda.
+      expect((await history.priceHistory(["falabella:77", "falabella:88"], day)).size).toBe(0);
+      const bodies = fetchMock.mock.calls.map((c) => JSON.parse(((c as unknown as [string, RequestInit])[1].body as string)));
+      expect(bodies.map((b) => b.subject).sort()).toEqual([expect.stringContaining("Producto falabella:30"), expect.stringContaining("Producto falabella:32")]);
+
+      const list = await alerts.listAlerts(userId);
+      const by = (k: string) => list.find((x) => x.dealKey === k)!;
+      expect(by("falabella:30")).toMatchObject({ active: false, notifiedPrice: 499_000, lastPrice: 499_000, lastSeenDay: day });
+      expect(by("falabella:31")).toMatchObject({ active: true, lastPrice: 290_000 });
+      expect(by("falabella:33")).toMatchObject({ active: true, lastPrice: 70_000 });
+      expect(by("falabella:33").lastSeenDay).toBeUndefined();
+
+      // Si el job corre otra vez el mismo día no repite correos.
+      fetchMock.mockClear();
+      expect(await ops.runPriceAlerts(day, { lookup: async () => [] })).toMatchObject({ due: 0, notified: 0 });
+      expect(fetchMock).not.toHaveBeenCalled();
+
+      // Sin correo configurado no se marca nada: la alerta sigue esperando.
+      delete process.env.RESEND_API_KEY;
+      await alerts.retargetAlert(userId, by("falabella:31").id, 295_000);
+      expect(await ops.runPriceAlerts(day, { lookup: async () => [] })).toMatchObject({ due: 1, notified: 0 });
+      expect((await alerts.listAlerts(userId)).find((x) => x.dealKey === "falabella:31")?.active).toBe(true);
+    } finally {
+      delete process.env.RESEND_API_KEY;
+      delete process.env.EMAIL_FROM;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("borra el historial de hace más de medio año", async () => {
+    await history.recordPrices([deal("falabella:40", 1_000)], "2020-01-01");
+    expect(await history.pruneHistory()).toBeGreaterThanOrEqual(1);
+    expect((await history.priceHistory(["falabella:40"], "2020-01-01")).size).toBe(0);
   });
 });

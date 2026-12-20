@@ -12,7 +12,7 @@ import { formatDateTime } from "@/lib/format";
 import { applyTransaction, getOrder } from "@/lib/orders";
 import { fetchTransaction, wompiConfig } from "@/lib/wompi";
 
-export const metadata: Metadata = { title: "Tu pedido · pilas." };
+export const metadata: Metadata = { title: "Tu pedido · pilas.", robots: { index: false } };
 
 const HEADLINE = {
   APPROVED: ["¡Listo, pagaste!", "Ahora hacemos el pedido en cada tienda a tu nombre."],

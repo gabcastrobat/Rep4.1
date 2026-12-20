@@ -36,6 +36,10 @@ export default async function PrivacidadPage() {
           También guardamos tu carrito para que lo veas en cualquier dispositivo.
         </li>
         <li>
+          <strong>Si creas una alerta de precio:</strong> el producto que vigilas (nombre, tienda, enlace e imagen), el precio
+          al que quieres que te avisemos y la fecha en que te avisamos.
+        </li>
+        <li>
           <strong>Si pagas en pilas.:</strong> nombre completo, cédula, celular, dirección, ciudad, departamento y las notas de
           entrega, además de los productos del pedido y el resultado del pago. Los datos de tu tarjeta o cuenta bancaria{" "}
           <strong>no pasan por pilas.</strong>: los recibe directamente Wompi.
@@ -51,6 +55,7 @@ export default async function PrivacidadPage() {
         <li>Comprar los productos a tu nombre en cada tienda y enviarlos a tu dirección.</li>
         <li>Cobrar el pedido a través de Wompi y confirmar el pago.</li>
         <li>Avisarte por correo el estado de tu pedido (pagado, comprado, en camino, entregado).</li>
+        <li>Escribirte cuando un producto que vigilas llegue al precio que pediste. Solo te escribimos por las alertas que tú creas y puedes borrarlas cuando quieras en Mis alertas.</li>
         <li>Atender reclamos, garantías, devoluciones y el derecho de retracto.</li>
         <li>Cumplir obligaciones contables, tributarias y legales.</li>
         <li>Proteger el sitio de abusos y fraudes.</li>
@@ -91,7 +96,8 @@ export default async function PrivacidadPage() {
 
       <h2>7. Cuánto tiempo los guardamos</h2>
       <p>
-        Los datos de tu cuenta y tu carrito, mientras la cuenta exista. Los datos de los pedidos, por el tiempo que exigen las
+        Los datos de tu cuenta, tu carrito y tus alertas de precio, mientras la cuenta exista (una alerta que borras se borra
+        de inmediato). Los datos de los pedidos, por el tiempo que exigen las
         normas contables y tributarias y el que haga falta para atender garantías y reclamos.
       </p>
 
